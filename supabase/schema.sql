@@ -1,4 +1,4 @@
--- Fluid Net: schema Supabase per mappe condivise.
+-- FluidNet: schema Supabase per mappe condivise.
 -- Da eseguire una volta in Supabase → SQL Editor → New query → Run.
 -- Si può rieseguire: crea solo ciò che manca e riscrive funzioni e regole.
 

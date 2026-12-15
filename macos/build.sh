@@ -1,10 +1,10 @@
 #!/bin/bash
-# Builds "Fluid Net.app" and "Fluid Net.dmg" from ../index.html
+# Builds "FluidNet.app" and "FluidNet.dmg" from ../index.html
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(cd .. && pwd)"
 BUILD="$ROOT/build"
-APP="$BUILD/Fluid Net.app"
+APP="$BUILD/FluidNet.app"
 rm -rf "$BUILD"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # Universal binary (Apple Silicon + Intel)
@@ -29,8 +29,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Fluid Net</string>
-  <key>CFBundleDisplayName</key><string>Fluid Net</string>
+  <key>CFBundleName</key><string>FluidNet</string>
+  <key>CFBundleDisplayName</key><string>FluidNet</string>
   <key>CFBundleIdentifier</key><string>local.fluidnet.app</string>
   <key>CFBundleExecutable</key><string>FluidNet</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
@@ -50,6 +50,6 @@ codesign --force --deep --sign - "$APP"
 STAGE="$BUILD/dmg"; mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "Fluid Net" -srcfolder "$STAGE" -ov -format UDZO "$ROOT/Fluid Net.dmg" >/dev/null
+hdiutil create -volname "FluidNet" -srcfolder "$STAGE" -ov -format UDZO "$ROOT/FluidNet.dmg" >/dev/null
 rm -rf "$STAGE"
-echo "OK: $ROOT/Fluid Net.dmg"
+echo "OK: $ROOT/FluidNet.dmg"

@@ -1,6 +1,6 @@
 # Mappe condivise: configurazione
 
-Senza configurazione Fluid Net funziona come prima, solo in locale.
+Senza configurazione FluidNet funziona come prima, solo in locale.
 Con un progetto Supabase gratuito si aggiungono:
 
 - accesso con un codice ricevuto via email;
@@ -21,10 +21,10 @@ Servono circa 15 minuti.
 
 ## 2. Email con il codice
 
-**Perché serve.** Per accedere, Fluid Net chiede un indirizzo email, Supabase manda un'email e
+**Perché serve.** Per accedere, FluidNet chiede un indirizzo email, Supabase manda un'email e
 l'utente digita nell'app il **codice di 6 cifre** che trova dentro.
 Di serie, però, le email di Supabase contengono solo un *link* da cliccare, senza codice.
-Il link non va bene per Fluid Net: dall'app Mac non riporterebbe dentro l'app.
+Il link non va bene per FluidNet: dall'app Mac non riporterebbe dentro l'app.
 Bisogna quindi aggiungere il codice al testo delle email.
 
 **Quali email.** Supabase usa due modelli diversi:
@@ -41,13 +41,13 @@ Vanno modificati entrambi, altrimenti il primo accesso o i successivi arrivano s
 2. Apri il modello **Confirm signup**. Nel campo **Message body** (HTML) sostituisci tutto con:
 
    ```html
-   <h2>Il tuo codice per Fluid Net</h2>
+   <h2>Il tuo codice per FluidNet</h2>
    <p>Inserisci questo codice nell'app:</p>
    <p style="font-size:24px;letter-spacing:4px"><b>{{ .Token }}</b></p>
    <p>Se non hai chiesto tu di accedere, ignora questa email.</p>
    ```
 
-   Puoi cambiare anche l'oggetto (*Subject*), per esempio `Il tuo codice Fluid Net`.
+   Puoi cambiare anche l'oggetto (*Subject*), per esempio `Il tuo codice FluidNet`.
    Premi **Save**.
 3. Ripeti lo stesso per il modello **Magic Link**.
 
@@ -87,7 +87,7 @@ che spedisce le email al posto suo. Tutte le opzioni qui sotto sono gratuite.
    | campo | valore |
    |---|---|
    | Sender email | il tuo indirizzo Gmail |
-   | Sender name | `Fluid Net` |
+   | Sender name | `FluidNet` |
    | Host | `smtp.gmail.com` |
    | Port | `465` |
    | Username | il tuo indirizzo Gmail |
@@ -129,20 +129,20 @@ regole create dallo script SQL, non la chiave. **Non usare mai** la chiave `serv
 
 Il repository git locale è già pronto, con un primo commit.
 
-1. Su github.com premi **New repository**. Dai un nome (per esempio `fluid-net`), lascialo
+1. Su github.com premi **New repository**. Dai un nome (per esempio `fluid_net`), lascialo
    **vuoto**: niente README, niente .gitignore, niente licenza. Con un account gratuito
    Pages funziona solo se il repository è **pubblico**. Non c'è niente di segreto dentro:
    la chiave publishable è pubblica per natura.
 2. Nel Terminale, nella cartella del progetto:
    ```
-   git remote add origin https://github.com/<utente>/fluid-net.git
+   git remote add origin https://github.com/<utente>/fluid_net.git
    git push -u origin main
    ```
    La prima volta GitHub chiede di accedere: segui la finestra che si apre, oppure usa un
    *personal access token* come password.
 3. Nel repository vai su **Settings → Pages → Build and deployment → Deploy from a branch**,
    scegli `main` e `/ (root)`, poi **Save**.
-4. Dopo un paio di minuti l'app è su `https://<utente>.github.io/fluid-net/`.
+4. Dopo un paio di minuti l'app è su `https://<utente>.github.io/fluid_net/`.
 5. In Supabase, **Authentication → URL Configuration**, metti quell'indirizzo come **Site URL**
    (non serve per il codice, ma evita link sbagliati nelle email di Supabase).
 6. Metti lo stesso indirizzo in `CLOUD_CONFIG.appUrl` dentro `index.html`, poi

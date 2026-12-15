@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>mappa</title>
+<title>FluidNet</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Crect%20width=%2232%22%20height=%2232%22%20rx=%227%22/%3E%3Cg%20fill=%22%23000%22%20stroke=%22%23fff%22%20stroke-width=%221.7%22%3E%3Cpath%20d=%22M9%2010%2016%2018M23%208%2016%2018M16%2018%208.5%2024M16%2018%2024%2023.5M9%2010%2023%208M8.5%2024%2024%2023.5%22/%3E%3Ccircle%20cx=%229%22%20cy=%2210%22%20r=%222.4%22/%3E%3Ccircle%20cx=%2223%22%20cy=%228%22%20r=%222.4%22/%3E%3Ccircle%20cx=%2216%22%20cy=%2218%22%20r=%223.3%22/%3E%3Ccircle%20cx=%228.5%22%20cy=%2224%22%20r=%222.4%22/%3E%3Ccircle%20cx=%2224%22%20cy=%2223.5%22%20r=%222.4%22/%3E%3C/g%3E%3C/svg%3E">
 <style>
   :root {
     --bg: #ffffff;
@@ -117,6 +118,10 @@
     background: var(--bg); border: 1.5px solid var(--fg); z-index: 10;
   }
   #toolbar { top: 16px; left: 16px; }
+  .logo { display: flex; width: 32px; height: 32px; align-items: center; justify-content: center; flex: none; }
+  .logo svg { width: 26px; height: 26px; }
+  .logo rect, .logo circle { fill: var(--fg); }
+  .logo g { stroke: var(--bg); stroke-width: 1.7; }
   #zoombar { bottom: 16px; right: 16px; }
   .sep { width: 1px; align-self: stretch; margin: 4px 4px; background: var(--fg); opacity: .25; }
   .btn {
@@ -378,6 +383,7 @@
 <div id="empty">doppio clic per creare un concetto<br>trascina dai punti sul bordo per collegare<br>trascina una foto per creare un concetto con immagine</div>
 
 <div id="toolbar" class="bar">
+  <span class="logo" title="FluidNet" aria-label="FluidNet"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7"/><g><path d="M9 10 16 18M23 8 16 18M16 18 8.5 24M16 18 24 23.5M9 10 23 8M8.5 24 24 23.5"/><circle cx="9" cy="10" r="2.4"/><circle cx="23" cy="8" r="2.4"/><circle cx="16" cy="18" r="3.3"/><circle cx="8.5" cy="24" r="2.4"/><circle cx="24" cy="23.5" r="2.4"/></g></svg></span>
   <button class="btn wide" id="b-maps" data-tip="le tue mappe  M"><svg class="icon" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span id="mapname">…</span></button>
   <div class="sep"></div>
   <button class="btn ed" id="b-add" data-tip="nuovo concetto  N"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -1138,7 +1144,7 @@
   const CLOUD_CONFIG = {
     url: 'https://pljsdniolycvgzvftmsb.supabase.co',
     key: 'sb_publishable_GYGIjm9W9V1RVmyE-XIViA_8dieYHJ4',      // chiave pubblica (publishable): i permessi li decide il database
-    appUrl: '',   // indirizzo pubblico dell'app (es. GitHub Pages), messo nelle email d'invito; vuoto = quello della pagina, se è sul web
+    appUrl: 'https://bileragger.github.io/fluid_net/',   // indirizzo pubblico dell'app (es. GitHub Pages), messo nelle email d'invito; vuoto = quello della pagina, se è sul web
   };
   // Le mappe condivise restano anche in IndexedDB, come copia locale: si aprono subito e
   // si possono modificare offline. Nel record locale e nell'elenco:
@@ -1536,16 +1542,16 @@
     const body = [
       'Ciao,',
       '',
-      `ti ho invitato a ${role === 'viewer' ? 'vedere' : 'modificare insieme a me'} la mappa "${name}" su Fluid Net.`,
+      `ti ho invitato a ${role === 'viewer' ? 'vedere' : 'modificare insieme a me'} la mappa "${name}" su FluidNet.`,
       '',
       'Per aprirla:',
-      `1. vai su ${link || "l'app Fluid Net"}`,
+      `1. vai su ${link || "l'app FluidNet"}`,
       `2. premi il pulsante di condivisione in alto (o il tasto C) e accedi con questo indirizzo: ${email}`,
       '3. inserisci il codice che ti arriva per email: la mappa comparirà nel tuo elenco.',
     ].join('\n');
     const a = document.createElement('a');
     a.href = 'mailto:' + encodeURIComponent(email).replace(/%40/g, '@')
-      + '?subject=' + encodeURIComponent('Ti ho condiviso una mappa su Fluid Net')
+      + '?subject=' + encodeURIComponent('Ti ho condiviso una mappa su FluidNet')
       + '&body=' + encodeURIComponent(body);
     a.click();   // un clic vero: così si apre il programma di posta anche nell'app per Mac
   }
@@ -2252,7 +2258,7 @@
   function refreshMapUI() {
     const t = titleOf(index.get(mapId));
     $('#mapname').textContent = t;
-    document.title = t + ' — mappa';
+    document.title = t + ' — FluidNet';
     document.body.classList.toggle('readonly', readOnly());
     renderMapList();
     renderShare();
