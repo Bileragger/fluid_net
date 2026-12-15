@@ -1,0 +1,3614 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mappa</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #000000;
+    --muted: #8a8a8a;
+    --line: #000000;
+    --grid: #d9d9d9;
+    --hover: #f0f0f0;
+    --font: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  html.dark {
+    --bg: #000000;
+    --fg: #ffffff;
+    --muted: #777777;
+    --line: #ffffff;
+    --grid: #2a2a2a;
+    --hover: #1a1a1a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--fg);
+    font-family: var(--font); font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font-family: inherit; color: inherit; }
+  svg.icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+  /* ---------- canvas ---------- */
+  #viewport {
+    position: fixed; inset: 0; overflow: hidden; touch-action: none;
+    background-image: radial-gradient(circle, var(--grid) 1px, transparent 1.3px);
+    background-size: 24px 24px;
+  }
+  #viewport.panning { cursor: grabbing; }
+  #world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+  #edges { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+  #edges .edge-line { stroke: var(--line); stroke-width: 1.5; fill: none; }
+  #edges .edge-head { fill: var(--line); stroke: none; }
+  #edges .edge-hit { stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+  #edges g:hover .edge-line { stroke-width: 2.5; }
+  #edges g.selected .edge-line { stroke-width: 2; stroke-dasharray: 6 4; }
+  #edges .temp { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 4; fill: none; }
+
+  .node {
+    position: absolute; transform: translate(-50%, -50%);
+    width: max-content; min-width: 6ch; max-width: calc(28ch + 27px);
+    padding: 8px 12px; background: var(--bg); color: var(--fg);
+    border: 1.5px solid var(--fg);
+    line-height: 1.4; text-align: center;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    cursor: grab; user-select: none; -webkit-user-select: none;
+  }
+  .node:active { cursor: grabbing; }
+  .node.selected { box-shadow: 3px 3px 0 var(--fg); }
+  .node.target { background: var(--fg); color: var(--bg); }
+  .node .text { outline: none; min-height: 1.4em; }
+  .node .text[contenteditable="true"], .node .text[contenteditable="plaintext-only"] { cursor: text; user-select: text; -webkit-user-select: text; }
+  .node.editing { box-shadow: 3px 3px 0 var(--fg); cursor: text; }
+  .node .text:empty::before { content: "concetto"; color: var(--muted); }
+  .node .pic { display: block; margin: 0 auto; object-fit: cover; background: var(--grid); pointer-events: none; }
+  .node.has-pic .text { margin-top: 6px; }
+  .node.has-pic:not(.editing) .text:empty { display: none; }
+  .pic-x {
+    position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0;
+    display: none; align-items: center; justify-content: center;
+    background: var(--bg); border: 1.5px solid var(--fg); cursor: pointer;
+  }
+  .pic-x svg.icon { width: 12px; height: 12px; }
+  .pic-x:hover { background: var(--fg); color: var(--bg); }
+  .node.selected.has-pic:not(.editing) .pic-x { display: flex; }
+  a.link { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; cursor: pointer; }
+  a.link:hover { text-decoration-thickness: 2px; }
+
+  .handle {
+    position: absolute; width: 9px; height: 9px; border-radius: 50%;
+    background: var(--bg); border: 1.5px solid var(--fg);
+    opacity: 0; cursor: crosshair; transition: opacity .12s;
+  }
+  .handle.t { top: -5px; left: 50%; margin-left: -4.5px; }
+  .handle.b { bottom: -5px; left: 50%; margin-left: -4.5px; }
+  .handle.l { left: -5px; top: 50%; margin-top: -4.5px; }
+  .handle.r { right: -5px; top: 50%; margin-top: -4.5px; }
+  .node:hover .handle, .node.selected .handle { opacity: 1; }
+  .node.editing .handle { opacity: 0; pointer-events: none; }
+  .handle:hover { background: var(--fg); }
+
+  .edge-label {
+    position: absolute; transform: translate(-50%, -50%);
+    max-width: calc(24ch + 12px); width: max-content;
+    padding: 1px 6px; background: var(--bg); color: var(--fg);
+    font-size: 12px; line-height: 1.4; text-align: center;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    cursor: pointer; user-select: none; -webkit-user-select: none; outline: none;
+  }
+  .edge-label.selected { outline: 1px dashed var(--fg); }
+  .edge-label.editing { outline: 1px solid var(--fg); cursor: text; user-select: text; -webkit-user-select: text; min-width: 4ch; }
+  .edge-label:empty::before { content: "relazione"; color: var(--muted); }
+
+  #marquee { position: absolute; border: 1px dashed var(--fg); pointer-events: none; display: none; }
+
+  #empty {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none; color: var(--muted); text-align: center; line-height: 1.8;
+  }
+  #empty.hidden { display: none; }
+
+  /* ---------- chrome ---------- */
+  .bar {
+    position: fixed; display: flex; align-items: center; gap: 2px; padding: 4px;
+    background: var(--bg); border: 1.5px solid var(--fg); z-index: 10;
+  }
+  #toolbar { top: 16px; left: 16px; }
+  #zoombar { bottom: 16px; right: 16px; }
+  .sep { width: 1px; align-self: stretch; margin: 4px 4px; background: var(--fg); opacity: .25; }
+  .btn {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { background: var(--hover); }
+  .btn:active:not(:disabled), .btn.on { background: var(--fg); color: var(--bg); }
+  .btn:disabled { opacity: .3; cursor: default; }
+  .btn[data-tip]:hover::after {
+    content: attr(data-tip); position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+    white-space: pre; padding: 4px 8px; font-size: 11px; background: var(--fg); color: var(--bg); pointer-events: none; z-index: 20;
+  }
+  #zoombar .btn[data-tip]:hover::after { top: auto; bottom: calc(100% + 8px); }
+  #zoomlabel { min-width: 5ch; text-align: center; font-size: 12px; cursor: pointer; padding: 0 4px; border: 0; background: transparent; height: 32px; }
+  #zoomlabel:hover { background: var(--hover); }
+
+  .menu {
+    position: fixed; display: none; flex-direction: column; min-width: 180px; padding: 4px;
+    background: var(--bg); border: 1.5px solid var(--fg); z-index: 30;
+  }
+  .menu.open { display: flex; }
+  .menu button {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; background: transparent;
+    text-align: left; cursor: pointer; font-size: 12px;
+  }
+  .menu button:hover { background: var(--fg); color: var(--bg); }
+  .menu button span.k { margin-left: auto; opacity: .5; }
+
+  #help {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 40;
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+  }
+  #help.open { display: flex; }
+  #help .card { background: var(--bg); border: 1.5px solid var(--fg); box-shadow: 6px 6px 0 var(--fg); padding: 20px 24px; max-width: 560px; width: calc(100% - 32px); }
+  #help h2 { font-size: 13px; font-weight: 700; margin: 0 0 14px; text-transform: uppercase; letter-spacing: .08em; display: flex; align-items: center; }
+  #help h2 .btn { margin-left: auto; width: 28px; height: 28px; }
+  #help table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  #help td { padding: 5px 0; vertical-align: top; border-top: 1px solid var(--grid); }
+  #help td:first-child { white-space: nowrap; padding-right: 20px; color: var(--muted); }
+
+  #toast {
+    position: fixed; bottom: 16px; left: 50%; transform: translate(-50%, 12px); opacity: 0;
+    padding: 8px 14px; background: var(--fg); color: var(--bg); font-size: 12px; z-index: 50;
+    transition: opacity .15s, transform .15s; pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  #drop { position: fixed; inset: 8px; border: 2px dashed var(--fg); display: none; z-index: 60; pointer-events: none; }
+  #drop.show { display: block; }
+
+  /* ---------- elenco mappe ---------- */
+  .btn.wide { width: auto; gap: 8px; padding: 0 10px 0 8px; }
+  #mapname { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  .panel {
+    position: fixed; top: 68px; left: 16px; width: 330px; max-width: calc(100% - 32px); max-height: calc(100% - 100px);
+    display: none; flex-direction: column; z-index: 9;
+    background: var(--bg); border: 1.5px solid var(--fg); box-shadow: 6px 6px 0 var(--fg);
+  }
+  .panel.open { display: flex; }
+  .panel .head { display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--grid); }
+  .panel .head h2 { margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+  .panel .head .count { margin-left: 8px; color: var(--muted); font-size: 12px; flex: 1; }
+  .panel .field {
+    margin: 8px; padding: 6px 8px; font: inherit; font-size: 12px; outline: none;
+    border: 1px solid var(--fg); background: var(--bg); color: var(--fg);
+  }
+  .panel .field:focus { box-shadow: 2px 2px 0 var(--fg); }
+  .plist { list-style: none; margin: 0; padding: 0 4px 4px; overflow-y: auto; }
+  .plist li { display: flex; align-items: center; gap: 4px; padding: 7px 4px 7px 10px; cursor: pointer; border-top: 1px solid var(--grid); }
+  .plist li:first-child { border-top: 0; }
+  .plist li:hover { background: var(--hover); }
+  .plist li.cur { box-shadow: inset 3px 0 0 var(--fg); }
+  .plist li.none { justify-content: center; color: var(--muted); cursor: default; padding: 16px; }
+  .plist li.none:hover { background: transparent; }
+  .plist .info { flex: 1; min-width: 0; }
+  .plist .mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plist li.cur .mname { font-weight: 700; }
+  .plist .mname.untitled { color: var(--muted); font-style: italic; }
+  .plist .mmeta { margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .plist .act { display: flex; opacity: 0; }
+  .plist li:hover .act, .plist li:focus-within .act { opacity: 1; }
+  @media (hover: none) { .plist .act { opacity: 1; } }
+  .plist .act .btn { width: 28px; height: 28px; }
+  .plist .act .btn.confirm { width: auto; padding: 0 8px; font-size: 11px; background: var(--fg); color: var(--bg); }
+  .plist input.rename {
+    width: 100%; padding: 2px 4px; font: inherit; outline: none;
+    border: 1px solid var(--fg); background: var(--bg); color: var(--fg);
+  }
+
+  /* ---------- cronologia versioni ---------- */
+  #history { left: auto; right: 16px; top: 16px; max-height: calc(100% - 110px); }
+  #histsave { display: flex; align-items: center; gap: 4px; padding-right: 8px; }
+  #histsave .field { flex: 1; min-width: 0; margin-right: 0; }
+  #histsave .btn { height: 30px; font-size: 12px; border: 1px solid var(--fg); }
+  body.previewing #histsave { display: none; }
+  .plist li.day { cursor: default; padding: 12px 10px 4px; border-top: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .plist li.day:hover { background: transparent; }
+  .plist li.sel { background: var(--fg); color: var(--bg); }
+  .plist li.sel .mmeta { color: inherit; opacity: .7; }
+  .plist li.sel:hover { background: var(--fg); }
+  .plist li.sel .act .btn:hover { background: var(--bg); color: var(--fg); }
+  .plist li.named .mname::before { content: "● "; }
+  .plist li.live .mname { font-weight: 700; }
+
+  #previewbar {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 12;
+    display: none; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; max-width: calc(100% - 32px);
+    background: var(--fg); color: var(--bg); box-shadow: 4px 4px 0 var(--grid);
+  }
+  body.previewing #previewbar { display: flex; }
+  #previewbar .info { min-width: 0; font-size: 12px; line-height: 1.4; }
+  #previewbar .info b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #previewbar .info span { opacity: .75; }
+  #previewbar button {
+    flex: none; height: 32px; padding: 0 12px; font-size: 12px; cursor: pointer;
+    border: 1.5px solid var(--bg); background: var(--fg); color: var(--bg);
+  }
+  #previewbar button:hover, #previewbar button.primary { background: var(--bg); color: var(--fg); }
+  #previewbar button.primary:hover { background: var(--fg); color: var(--bg); }
+  body.previewing #viewport { outline: 2px dashed var(--fg); outline-offset: -6px; }
+  body.previewing #toolbar .ed, body.previewing #toolbar .ed-sep { display: none; }
+  body.previewing .node, body.previewing .edge-label { cursor: inherit; }
+  body.previewing .handle { display: none; }
+  body.previewing #toast { bottom: 76px; }
+  .bar, .panel .head, .plist li, #previewbar, #thinkbar { user-select: none; -webkit-user-select: none; }
+
+  /* ---------- Gemini sta ragionando: mappa bloccata ---------- */
+  #thinkline { position: fixed; left: 0; right: 0; top: 0; height: 3px; overflow: hidden; z-index: 40; pointer-events: none; display: none; }
+  #thinkline::before {
+    content: ""; position: absolute; top: 0; bottom: 0; width: 30%; left: -30%; background: var(--fg);
+    animation: thinkslide 1.4s cubic-bezier(.5, 0, .5, 1) infinite;
+  }
+  @keyframes thinkslide { to { left: 100%; } }
+  body.thinking #thinkline { display: block; }
+  #thinkbar {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 12;
+    display: none; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; max-width: min(560px, calc(100% - 32px));
+    background: var(--fg); color: var(--bg); box-shadow: 4px 4px 0 var(--grid); font-size: 12px;
+  }
+  body.thinking:not(.ai-open) #thinkbar { display: flex; }
+  #thinkbar .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #thinkbar .dots { display: inline-flex; gap: 3px; flex: none; }
+  #thinkbar .dots i { width: 4px; height: 4px; background: currentColor; animation: thinkdot 1s ease-in-out infinite; }
+  #thinkbar .dots i:nth-child(2) { animation-delay: .15s; }
+  #thinkbar .dots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes thinkdot { 0%, 100% { opacity: .2; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+  #thinkbar button {
+    flex: none; height: 28px; padding: 0 10px; font: inherit; font-size: 12px; cursor: pointer;
+    border: 1.5px solid var(--bg); background: var(--fg); color: var(--bg);
+  }
+  #thinkbar button:hover { background: var(--bg); color: var(--fg); }
+  body.thinking:not(.ai-open) #toast { bottom: 70px; }
+  body.thinking #toolbar .ed:not(#b-ai), body.thinking #b-history { opacity: .25; pointer-events: none; }
+  body.thinking .node, body.thinking .edge-label { cursor: inherit; }
+  body.thinking .handle, body.thinking .pic-x { display: none; }
+  body.thinking #nodes, body.thinking #labels, body.thinking #edge-layer { opacity: .55; transition: opacity .3s; }
+  #b-ai svg path { transform-box: fill-box; transform-origin: center; }
+  body.thinking #b-ai svg path { animation: twinkle 1.2s ease-in-out infinite; }
+  body.thinking #b-ai svg path + path { animation-delay: .6s; }
+  @keyframes twinkle { 0%, 100% { transform: scale(1) rotate(0); opacity: 1; } 50% { transform: scale(.55) rotate(45deg); opacity: .45; } }
+  #ai.busy #ailist, #ai.busy #aifoot { opacity: .4; pointer-events: none; }
+
+  /* ---------- esplodi concetti (AI) ---------- */
+  #ai { left: auto; right: 16px; top: 16px; width: 380px; max-height: calc(100% - 110px); }
+  #ai .aibox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--grid); font-size: 12px; line-height: 1.5; }
+  #ai .aibox[hidden], #aifoot[hidden] { display: none; }
+  #ai .aibox p { margin: 0; }
+  #ai .field { margin: 0; width: 100%; }
+  #ai textarea.field { resize: vertical; min-height: 54px; line-height: 1.4; }
+  #ai select.field { padding: 5px 6px; }
+  #ai a { color: inherit; }
+  #ai .row { display: flex; align-items: center; gap: 8px; }
+  /* condivisione */
+  #share { left: auto; right: 16px; top: 16px; width: 340px; max-height: calc(100% - 110px); }
+  #sharebody { overflow-y: auto; }
+  #share .sbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--grid); font-size: 12px; line-height: 1.5; }
+  #share .sbox p { margin: 0; }
+  #share .sbox label { display: flex; flex-direction: column; gap: 4px; }
+  #share .field { margin: 0; }
+  #share .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #share .row .field { flex: 1; min-width: 0; }
+  #share .note { color: var(--muted); font-size: 11px; }
+  #share .err { color: var(--fg); font-weight: 700; font-size: 11px; }
+  #share code { font: inherit; background: var(--hover); padding: 0 3px; }
+  #share .plist li { cursor: default; }
+  #share .plist li:hover { background: transparent; }
+  #share .plist select.field { padding: 2px 4px; font-size: 11px; }
+  #share .plist .act { opacity: 1; align-items: center; gap: 4px; }
+  #sharepeople b { font-weight: 700; }
+  .btn .badge { position: absolute; top: 1px; right: 1px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--fg); color: var(--bg); font-size: 10px; line-height: 14px; text-align: center; }
+  .btn .badge[hidden] { display: none; }
+  .btn.on .badge { background: var(--bg); color: var(--fg); }
+  .plist .tag { display: inline-block; margin-right: 4px; padding: 0 4px; border: 1px solid currentColor; font-size: 10px; line-height: 14px; }
+  /* mappa condivisa in sola lettura */
+  body.readonly #toolbar .ed, body.readonly #toolbar .ed-sep { display: none; }
+  body.readonly .handle, body.readonly #pv-restore, body.readonly #histsave { display: none; }
+  body.readonly .node, body.readonly .edge-label { cursor: inherit; }
+  #ai .note { flex: 1; color: var(--muted); font-size: 11px; line-height: 1.5; }
+  #ai label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 11px; }
+  #aibrief .bhead {
+    flex: 1; display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--fg);
+    font: inherit; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; text-align: left; cursor: pointer;
+  }
+  #aibrief .caret { display: inline-block; width: 10px; transition: transform .15s; }
+  #aibrief.closed .caret { transform: rotate(-90deg); }
+  #aibrief.closed textarea, #aibrief.closed #aibriefnote { display: none; }
+  #aibrief .tbtn { height: 24px; padding: 0 8px; font-size: 11px; }
+  #aibrieftext { min-height: 90px; max-height: 40vh; font-size: 12px; }
+  #aibrief.stale #aibriefnote { color: var(--fg); }
+  #ai .lnk { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+  #aistatus { color: var(--muted); }
+  #aistatus.err { color: var(--fg); font-weight: 700; }
+  #aistatus:empty { display: none; }
+  .tbtn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
+    height: 30px; padding: 0 12px; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer;
+    border: 1.5px solid var(--fg); background: var(--bg); color: var(--fg);
+  }
+  .tbtn:hover:not(:disabled) { background: var(--hover); }
+  .tbtn.primary { background: var(--fg); color: var(--bg); }
+  .tbtn.primary:hover:not(:disabled) { background: var(--fg); opacity: .85; }
+  .tbtn:disabled { opacity: .35; cursor: default; }
+  .spin { width: 11px; height: 11px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #ailist li.sug { display: block; padding: 10px 10px 10px 12px; }
+  .sug .tag { display: flex; gap: 8px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .sug .main { margin-top: 3px; line-height: 1.45; overflow-wrap: anywhere; }
+  .sug .main b { font-weight: 700; }
+  .sug .main .rel { font-style: italic; }
+  .sug .main .old { text-decoration: line-through; color: var(--muted); }
+  .sug .why { margin-top: 4px; font-size: 11px; line-height: 1.45; color: var(--muted); }
+  .sug .dep { margin-top: 4px; font-size: 11px; font-style: italic; }
+  .sug .acts { display: flex; gap: 6px; margin-top: 8px; }
+  .sug .acts .tbtn { height: 26px; padding: 0 10px; font-size: 11px; }
+  .sug.stale .main, .sug.stale .why { opacity: .45; }
+  #aifoot { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--grid); }
+  #aifoot .tbtn:first-child { flex: 1; }
+  .node.ghost { border-style: dashed; opacity: .9; pointer-events: none; z-index: 1; }
+  .edge-label.ghost { font-style: italic; pointer-events: none; }
+  .node.hint { outline: 2px dashed var(--fg); outline-offset: 5px; }
+  #edges .ghost-line { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  #edges .ghost-head { fill: var(--line); }
+  #edges g.hint .edge-line { stroke-width: 3.5; }
+</style>
+</head>
+<body>
+
+<div id="viewport">
+  <div id="world">
+    <svg id="edges"><g id="edge-layer"></g><g id="ghost-layer"></g><line id="temp" class="temp" style="display:none"/></svg>
+    <div id="labels"></div>
+    <div id="nodes"></div>
+    <div id="ghosts"></div>
+  </div>
+  <div id="marquee"></div>
+</div>
+
+<div id="empty">doppio clic per creare un concetto<br>trascina dai punti sul bordo per collegare<br>trascina una foto per creare un concetto con immagine</div>
+
+<div id="toolbar" class="bar">
+  <button class="btn wide" id="b-maps" data-tip="le tue mappe  M"><svg class="icon" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span id="mapname">…</span></button>
+  <div class="sep"></div>
+  <button class="btn ed" id="b-add" data-tip="nuovo concetto  N"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="btn ed" id="b-child" data-tip="concetto collegato  Tab"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="6"/><rect x="13" y="15" width="8" height="6"/><path d="M7 9v9h6"/></svg></button>
+  <button class="btn ed" id="b-link" data-tip="collega selezionati  L"><svg class="icon" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+  <button class="btn ed" id="b-del" data-tip="elimina  Canc"><svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg></button>
+  <button class="btn ed" id="b-ai" data-tip="esplodi concetti (AI)  E"><svg class="icon" viewBox="0 0 24 24"><path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z"/><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"/></svg></button>
+  <div class="sep ed-sep"></div>
+  <button class="btn ed" id="b-undo" data-tip="annulla  Ctrl Z"><svg class="icon" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+  <button class="btn ed" id="b-redo" data-tip="ripeti  Ctrl Shift Z"><svg class="icon" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  <button class="btn" id="b-share" data-tip="condividi  C"><svg class="icon" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span class="badge" id="sharebadge" hidden></span></button>
+  <button class="btn" id="b-history" data-tip="cronologia versioni  H"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></button>
+  <div class="sep"></div>
+  <button class="btn" id="b-fit" data-tip="adatta alla vista  F"><svg class="icon" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/></svg></button>
+  <button class="btn" id="b-theme" data-tip="inverti tema  T"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+  <div class="sep"></div>
+  <button class="btn ed" id="b-new" data-tip="nuova mappa"><svg class="icon" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg></button>
+  <button class="btn ed" id="b-open" data-tip="importa .json"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg></button>
+  <button class="btn" id="b-export" data-tip="esporta"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg></button>
+  <div class="sep"></div>
+  <button class="btn" id="b-help" data-tip="scorciatoie  ?"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
+</div>
+
+<div id="exportmenu" class="menu">
+  <button data-export="json"><svg class="icon" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"/></svg>mappa .json<span class="k">Ctrl S</span></button>
+  <button data-export="svg"><svg class="icon" viewBox="0 0 24 24"><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>immagine .svg</button>
+  <button data-export="png"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>immagine .png</button>
+</div>
+
+<div id="maps" class="panel">
+  <div class="head">
+    <h2>mappe</h2><span class="count" id="mapcount"></span>
+    <button class="btn" id="b-mapnew" title="nuova mappa"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="btn" id="b-mapsclose" title="chiudi  Esc"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <input id="mapsearch" class="field" type="search" placeholder="cerca per titolo o concetto…" autocomplete="off" spellcheck="false">
+  <ul id="maplist" class="plist"></ul>
+</div>
+
+<div id="share" class="panel">
+  <div class="head">
+    <h2>condivisione</h2><span class="count" id="sharecount"></span>
+    <button class="btn" id="b-shareclose" title="chiudi  C"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div id="sharebody"></div>
+</div>
+
+<div id="history" class="panel">
+  <div class="head">
+    <h2>cronologia</h2><span class="count" id="histcount"></span>
+    <button class="btn" id="b-histclose" title="chiudi  H"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <form id="histsave" autocomplete="off">
+    <input id="histname" class="field" placeholder="nome della versione…" maxlength="80" spellcheck="false">
+    <button class="btn wide" type="submit" title="salva lo stato attuale come versione con nome">salva</button>
+  </form>
+  <ul id="histlist" class="plist"></ul>
+</div>
+
+<div id="ai" class="panel">
+  <div class="head">
+    <h2>esplodi concetti</h2><span class="count" id="aicount"></span>
+    <button class="btn" id="b-aisettings" title="impostazioni Gemini"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <button class="btn" id="b-aiclose" title="chiudi  E"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div id="aisetup" class="aibox" hidden>
+    <p>Per i suggerimenti serve una chiave API di Gemini: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">creala su Google AI Studio</a>.</p>
+    <label>chiave API<input id="aikey" class="field" type="password" placeholder="incolla qui la chiave" autocomplete="off" spellcheck="false"></label>
+    <label>modello<select id="aimodel" class="field"></select></label>
+    <div class="row"><button class="tbtn primary" id="aikeysave">salva</button><button class="tbtn" id="aikeydel">rimuovi chiave</button><span class="note" id="aikeymsg"></span></div>
+    <p class="note">La chiave resta solo in questo browser. Quando chiedi suggerimenti, il testo della mappa (non le foto) viene inviato a Google.</p>
+  </div>
+  <div id="aibrief" class="aibox" hidden>
+    <div class="row">
+      <button class="bhead" id="aibrieftog" title="mostra / nascondi"><span class="caret">▾</span>comprensione della mappa</button>
+      <button class="tbtn" id="aibriefgen" title="riscrivi la descrizione leggendo la mappa attuale">↻ rigenera</button>
+    </div>
+    <textarea id="aibrieftext" class="field" rows="6" spellcheck="false" placeholder="Nessuna descrizione: verrà scritta da Gemini alla prima richiesta. Puoi anche scriverla tu: argomento, a chi è rivolta la mappa, cosa deve spiegare."></textarea>
+    <span class="note" id="aibriefnote"></span>
+  </div>
+  <div id="aiask" class="aibox" hidden>
+    <textarea id="aiprompt" class="field" rows="2" spellcheck="false" placeholder="indicazioni facoltative, es. «approfondisci le cause» o «livello scuola media»"></textarea>
+    <div class="row"><span class="note" id="aiscope"></span><button class="tbtn primary" id="aigo"></button></div>
+  </div>
+  <div id="aistatus" class="aibox"></div>
+  <ul id="ailist" class="plist"></ul>
+  <div id="aifoot" hidden><button class="tbtn primary" id="aiall">approva tutti</button><button class="tbtn" id="ainone">scarta tutti</button></div>
+</div>
+
+<div id="thinkline"></div>
+<div id="thinkbar"><span class="dots"><i></i><i></i><i></i></span><span class="msg" id="tb-msg"></span><button id="tb-open">mostra</button><button id="tb-stop">annulla</button></div>
+
+<div id="previewbar">
+  <div class="info"><b id="pv-title"></b><span id="pv-diff"></span></div>
+  <button class="primary" id="pv-restore">ripristina</button>
+  <button id="pv-exit">esci</button>
+</div>
+
+<div id="zoombar" class="bar">
+  <button class="btn" id="b-zout" data-tip="riduci  -"><svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="zoomlabel" title="reimposta 100%">100%</button>
+  <button class="btn" id="b-zin" data-tip="ingrandisci  +"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+</div>
+
+<div id="help">
+  <div class="card">
+    <h2>scorciatoie<button class="btn" id="b-helpclose"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></h2>
+    <table>
+      <tr><td>doppio clic sul vuoto</td><td>nuovo concetto</td></tr>
+      <tr><td>doppio clic su riquadro</td><td>modifica testo</td></tr>
+      <tr><td>doppio clic su linea</td><td>aggiungi / modifica relazione</td></tr>
+      <tr><td>trascina da un punto</td><td>collega a un altro riquadro (o rilascia nel vuoto per crearne uno)</td></tr>
+      <tr><td>trascina sul vuoto</td><td>sposta la vista</td></tr>
+      <tr><td>Shift + trascina</td><td>selezione multipla ad area</td></tr>
+      <tr><td>Shift + clic</td><td>aggiungi / togli dalla selezione</td></tr>
+      <tr><td>Ctrl/Cmd + rotella, pinch</td><td>zoom</td></tr>
+      <tr><td>trascina una foto</td><td>sul riquadro: aggiunge l'immagine · sul vuoto: nuovo concetto con immagine</td></tr>
+      <tr><td>Ctrl/Cmd + V</td><td>incolla un'immagine nel concetto selezionato</td></tr>
+      <tr><td>clic su un link</td><td>apre il link in una nuova scheda</td></tr>
+      <tr><td>E</td><td>esplodi concetti: suggerimenti AI (Gemini) da approvare uno per uno</td></tr>
+      <tr><td>M</td><td>elenco delle mappe</td></tr>
+      <tr><td>H</td><td>cronologia: versioni automatiche e salvate, anteprima e ripristino</td></tr>
+      <tr><td>C</td><td>condivisione: accesso, mappe nel cloud, inviti, chi è online</td></tr>
+      <tr><td>N</td><td>nuovo concetto al centro</td></tr>
+      <tr><td>Tab</td><td>nuovo concetto collegato al selezionato</td></tr>
+      <tr><td>Invio</td><td>modifica selezionato (Shift+Invio: a capo)</td></tr>
+      <tr><td>L</td><td>collega i selezionati in ordine</td></tr>
+      <tr><td>Canc / Backspace</td><td>elimina selezione</td></tr>
+      <tr><td>Ctrl/Cmd + Z / Shift + Z</td><td>annulla / ripeti</td></tr>
+      <tr><td>Ctrl/Cmd + A</td><td>seleziona tutto</td></tr>
+      <tr><td>Ctrl/Cmd + S</td><td>salva .json</td></tr>
+      <tr><td>F &nbsp; T &nbsp; Esc</td><td>adatta vista &nbsp; inverti tema &nbsp; deseleziona</td></tr>
+    </table>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="drop"></div>
+<input type="file" id="file" accept=".json,application/json" multiple hidden>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- state ----------
+  const LEGACY = 'mappa-concettuale.v1';
+  const META = 'mappa-concettuale.meta';
+  let doc = { nodes: [], edges: [] };
+  let mapId = null;                 // mappa aperta
+  const index = new Map();          // id -> { id, name, created, updated, count, first, search }
+  const assets = new Map();         // id immagine -> { blob, url, w, h } (solo mappa aperta)
+  let linkDown = null;
+  let view = { x: innerWidth / 2, y: innerHeight / 2, k: 1 };
+  const sel = { nodes: new Set(), edge: null };
+  let editing = null;
+  let drag = null;
+  let lastDown = null;
+
+  const $ = s => document.querySelector(s);
+  const vp = $('#viewport'), world = $('#world'), nodesEl = $('#nodes'), labelsEl = $('#labels');
+  const edgeLayer = $('#edge-layer'), temp = $('#temp'), marquee = $('#marquee');
+  const nodeEls = new Map(), labelEls = new Map();
+
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const getNode = id => doc.nodes.find(n => n.id === id);
+  const getEdge = id => doc.edges.find(e => e.id === id);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const SVGNS = 'http://www.w3.org/2000/svg';
+
+  // ---------- persistence (IndexedDB: mappe + immagini) ----------
+  const DB = (() => {
+    let db = null;
+    const mem = { maps: new Map(), assets: new Map(), versions: new Map() };
+    function open() {
+      return new Promise(res => {
+        let req;
+        try { req = indexedDB.open('mappa-concettuale', 2); } catch (_) { return res(false); }
+        req.onupgradeneeded = () => {
+          const d = req.result;
+          if (!d.objectStoreNames.contains('maps')) d.createObjectStore('maps', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('assets')) d.createObjectStore('assets', { keyPath: 'id' }).createIndex('mapId', 'mapId');
+          if (!d.objectStoreNames.contains('versions')) d.createObjectStore('versions', { keyPath: 'id' }).createIndex('mapId', 'mapId');
+        };
+        req.onsuccess = () => { db = req.result; res(true); };
+        req.onerror = req.onblocked = () => res(false);
+      });
+    }
+    function tx(store, mode, fn) {
+      return new Promise((res, rej) => {
+        const t = db.transaction(store, mode);
+        const r = fn(t.objectStore(store));
+        let out;
+        if (r) r.onsuccess = () => { out = r.result; };
+        t.oncomplete = () => res(out);
+        t.onerror = t.onabort = () => rej(t.error);
+      });
+    }
+    const P = v => Promise.resolve(v);
+    const api = {
+      open,
+      get: (st, id) => db ? tx(st, 'readonly', s => s.get(id)) : P(mem[st].get(id)),
+      put: (st, v) => db ? tx(st, 'readwrite', s => s.put(v)) : P(void mem[st].set(v.id, v)),
+      del: (st, id) => db ? tx(st, 'readwrite', s => s.delete(id)) : P(void mem[st].delete(id)),
+      all: st => db ? tx(st, 'readonly', s => s.getAll()) : P([...mem[st].values()]),
+      // record di una mappa in 'assets' o 'versions'
+      byMap: (st, mid) => db ? tx(st, 'readonly', s => s.index('mapId').getAll(mid)) : P([...mem[st].values()].filter(a => a.mapId === mid)),
+      async dropByMap(st, mid) {
+        for (const a of await api.byMap(st, mid)) await api.del(st, a.id);
+      },
+    };
+    return api;
+  })();
+
+  function readMeta() { try { return JSON.parse(localStorage.getItem(META)) || {}; } catch (_) { return {}; } }
+  function saveMeta() {
+    try { localStorage.setItem(META, JSON.stringify({ current: mapId, dark: document.documentElement.classList.contains('dark') })); } catch (_) {}
+  }
+
+  let saveTimer = null, savedJSON = '', savedBrief = 'null';
+  let brief = null;   // comprensione della mappa scritta da Gemini o dall'utente: { text, src, ts, n }
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, 300);
+  }
+  function flush() {
+    clearTimeout(saveTimer); saveTimer = null;
+    saveMeta();
+    const m = mapId && index.get(mapId);
+    if (!m) return Promise.resolve();
+    const d = liveDoc();
+    const json = JSON.stringify(d);
+    if (json !== savedJSON) {
+      savedJSON = json;
+      m.updated = Date.now();
+      Object.assign(m, summarize(d.nodes));
+      refreshMapUI();
+      maybeVersion(AUTO_GAP);
+      renderHistory();
+      renderAI();
+    }
+    const b = JSON.stringify(brief);
+    if (b !== savedBrief) { savedBrief = b; Cloud.touch(m.id); }
+    return DB.put('maps', { id: m.id, name: m.name, created: m.created, updated: m.updated, doc: d, view: { ...view }, ...(brief ? { brief } : {}),
+      ...(m.cloud ? { cloud: m.cloud } : {}), ...(m.pending ? { pending: true } : {}) })
+      .then(() => Sync.index(m.id), () => toast('salvataggio non riuscito'));
+  }
+  function summarize(nodes) {
+    let first = '';
+    for (const n of nodes) {
+      const t = (n.text || '').split('\n')[0].trim();
+      if (t) { first = t.length > 48 ? t.slice(0, 47) + '…' : t; break; }
+    }
+    return { count: nodes.length, first, search: nodes.map(n => n.text || '').join('\n').toLowerCase() };
+  }
+  const metaOf = r => ({ id: r.id, name: r.name || '', created: r.created || r.updated || Date.now(), updated: r.updated || Date.now(), cloud: r.cloud || null, pending: !!r.pending, ...summarize((r.doc && r.doc.nodes) || []) });
+  const titleOf = m => (m && (m.name || m.first)) || 'senza titolo';
+  const sortedMaps = () => [...index.values()].sort((a, b) => b.updated - a.updated);
+  function usedAssets(d = doc) { const s = new Set(); for (const n of d.nodes) if (n.img) s.add(n.img.id); return s; }
+
+  async function createMap({ id = uid(), name = '', doc: d = { nodes: [], edges: [] }, view: v = null, brief: b = null } = {}) {
+    const now = Date.now();
+    const rec = { id, name, created: now, updated: now, doc: d, view: v && isFinite(v.k) ? v : { x: innerWidth / 2, y: innerHeight / 2, k: 1 } };
+    if (b) rec.brief = b;
+    await DB.put('maps', rec);
+    index.set(id, metaOf(rec));
+    Sync.index(id);
+    return id;
+  }
+  let openSeq = 0;
+  async function openMap(id) {
+    const seq = ++openSeq;
+    if (editing) finishEdit(true);
+    exitPreview(false);
+    if (mapId && mapId !== id) {
+      await maybeVersion(0);       // lo stato in cui si lascia la mappa diventa una versione
+      await flush();
+      const prev = index.get(mapId);
+      // una mappa vuota, senza nome e senza cronologia non resta nell'elenco
+      if (prev && !prev.count && !prev.name && !versions.length && !prev.cloud) await dropMap(prev.id);
+    }
+    const rec = await DB.get('maps', id);
+    if (seq !== openSeq || !rec) return;
+    const d = valid(rec.doc) ? rec.doc : { nodes: [], edges: [] };
+    const vs = (await DB.byMap('versions', id)).filter(v => valid(v.doc)).sort((a, b) => b.ts - a.ts);
+    // immagini usate dalla mappa o da una sua versione; le altre si eliminano
+    const used = usedAssets(d);
+    for (const v of vs) for (const a of usedAssets(v.doc)) used.add(a);
+    const loaded = [];
+    for (const a of await DB.byMap('assets', id)) {
+      if (used.has(a.id)) loaded.push(a);
+      else DB.del('assets', a.id).catch(() => {});   // immagini non più usate
+    }
+    if (seq !== openSeq) return;
+    for (const a of assets.values()) URL.revokeObjectURL(a.url);
+    assets.clear();
+    for (const a of loaded) assets.set(a.id, { blob: a.blob, url: URL.createObjectURL(a.blob), w: a.w, h: a.h });
+    mapId = id;
+    doc = d;
+    brief = rec.brief && typeof rec.brief.text === 'string' && rec.brief.text.trim() ? rec.brief : null;
+    savedJSON = JSON.stringify(doc);
+    savedBrief = JSON.stringify(brief);
+    view = rec.view && isFinite(rec.view.k) ? rec.view : { x: innerWidth / 2, y: innerHeight / 2, k: 1 };
+    Store.reset();
+    versions = vs;
+    versionJSON = vs.length ? JSON.stringify(vs[0].doc) : '';
+    clearSel();
+    applyView(); render(); saveMeta(); refreshMapUI(); renderHistory(); renderAI();
+    // se la mappa è aperta altrove (altre schede o, se condivisa, altre persone) se ne riceve lo stato attuale
+    if (!Cloud.join(id)) { Cloud.leave(); Sync.hello(); }
+    maybeVersion(0);               // es. mappa importata o creata prima della cronologia
+  }
+  async function dropMap(id) {
+    index.delete(id);
+    await DB.del('maps', id);
+    await DB.dropByMap('assets', id);
+    await DB.dropByMap('versions', id);
+    Sync.index(id);
+  }
+  async function newMap() {
+    const cur = index.get(mapId);
+    if (cur && !doc.nodes.length && !cur.name) { toast('sei già in una mappa vuota'); closeMaps(); return; }
+    await openMap(await createMap());
+    closeMaps();
+    toast('nuova mappa');
+  }
+  async function deleteMap(id) {
+    if (!(await Cloud.remove(id))) return false;
+    await dropMap(id);
+    if (id === mapId) await switchAway();
+    refreshMapUI();
+    return true;
+  }
+
+  async function renameMap(id, name) {
+    const m = index.get(id); if (!m || m.name === name) return;
+    if (m.cloud && m.cloud.role === 'viewer') { toast('mappa in sola lettura'); return; }
+    m.name = name;
+    Cloud.touch(id);
+    if (id === mapId) await flush();
+    else {
+      const rec = await DB.get('maps', id);
+      if (rec) { rec.name = name; await DB.put('maps', rec); Sync.index(id); }
+    }
+    refreshMapUI();
+  }
+
+  // ---------- versioni ----------
+  // Ogni versione è una copia completa della mappa (le immagini sono condivise per id).
+  // Automatiche: al massimo una ogni 10 minuti mentre si lavora, più una quando si lascia
+  // la mappa o la pagina. Con nome: salvate a mano, mai eliminate in automatico.
+  const AUTO_GAP = 10 * 60e3;
+  let versions = [];          // versioni della mappa aperta, dalla più recente
+  let versionJSON = '';       // contenuto dell'ultima versione
+  let previewing = null;      // { v, live } mentre si guarda una versione
+  const liveDoc = () => previewing ? previewing.live : doc;
+  // mentre Gemini ragiona sulla mappa aperta, la mappa è in sola lettura
+  const thinking = () => !!(aiBusy && aiBusy.mid === mapId);
+  let lockToastAt = 0;
+  function lockedToast() {
+    if (performance.now() - lockToastAt < 2500) return;
+    lockToastAt = performance.now();
+    toast(readOnly() ? 'mappa in sola lettura: chi l\u2019ha condivisa può darti il permesso di modificarla'
+      : 'Gemini sta ragionando sulla mappa: attendi o annulla (Esc)');
+  }
+  const cloneDoc = d => JSON.parse(JSON.stringify(d));
+
+  async function createVersion({ name = '', note = '', d = liveDoc() } = {}) {
+    if (!mapId) return null;
+    const json = JSON.stringify(d);
+    const rec = { id: uid(), mapId, ts: Date.now(), name, note, auto: !name, doc: JSON.parse(json), count: d.nodes.length, edges: d.edges.length };
+    versions.unshift(rec);
+    versionJSON = json;
+    renderHistory();
+    try { await DB.put('versions', rec); } catch (_) { toast('versione non salvata'); }
+    await pruneVersions();
+    return rec;
+  }
+  function maybeVersion(minGap) {
+    if (!mapId) return;
+    const d = liveDoc();
+    if (!d.nodes.length) return;
+    if (JSON.stringify(d) === versionJSON) return;
+    if (versions.length && Date.now() - versions[0].ts < minGap) return;
+    return createVersion({ d });
+  }
+  // automatiche: tutte le ultime 30, poi una al giorno, al massimo 90
+  async function pruneVersions() {
+    const drop = [], days = new Set();
+    let kept = 0;
+    versions.filter(v => v.auto).forEach((v, i) => {
+      const day = new Date(v.ts).toDateString();
+      if (i < 30) { kept++; days.add(day); }
+      else if (!days.has(day) && kept < 90) { kept++; days.add(day); }
+      else drop.push(v.id);
+    });
+    if (!drop.length) return;
+    versions = versions.filter(v => !drop.includes(v.id));
+    for (const id of drop) await DB.del('versions', id).catch(() => {});
+  }
+  async function saveNamedVersion(name) {
+    name = name.trim().slice(0, 80) || 'versione salvata';
+    const top = versions[0];
+    if (top && top.auto && JSON.stringify(liveDoc()) === versionJSON) {
+      // identica all'ultima automatica: le si dà un nome invece di duplicarla
+      top.name = name; top.auto = false;
+      await DB.put('versions', top).catch(() => {});
+    } else await createVersion({ name });
+    renderHistory();
+    toast('versione salvata: ' + name);
+  }
+  async function renameVersion(v, name) {
+    v.name = name.trim().slice(0, 80);
+    v.auto = !v.name;
+    await DB.put('versions', v).catch(() => {});
+    if (previewing && previewing.v === v) renderPreviewBar();
+    renderHistory();
+  }
+  async function deleteVersion(v) {
+    if (previewing && previewing.v === v) exitPreview();
+    versions = versions.filter(x => x !== v);
+    versionJSON = versions.length ? JSON.stringify(versions[0].doc) : '';
+    await DB.del('versions', v.id).catch(() => {});
+    renderHistory();
+  }
+
+  function enterPreview(v) {
+    if (editing) finishEdit(true);
+    if (!previewing) { flush(); previewing = { live: doc, v }; }
+    previewing.v = v;
+    doc = cloneDoc(v.doc);
+    drag = null; clearSel();
+    document.body.classList.add('previewing');
+    render(); renderPreviewBar(); renderHistory();
+  }
+  function exitPreview(rerender = true) {
+    if (!previewing) return;
+    doc = previewing.live;
+    previewing = null;
+    drag = null; clearSel();
+    document.body.classList.remove('previewing');
+    if (rerender) { render(); renderHistory(); }
+  }
+  async function restoreVersion(v) {
+    if (readOnly()) return lockedToast();
+    const live = liveDoc();
+    exitPreview(false);
+    if (JSON.stringify(live) !== versionJSON) await createVersion({ note: 'prima del ripristino', d: live });
+    Store.transact(() => diffOps(doc, cloneDoc(v.doc)).forEach(Store.apply));   // anche Ctrl+Z torna allo stato precedente
+    clearSel(); render();
+    await createVersion({ note: 'ripristinata: ' + versionTitle(v) + ' (' + fmtFull(v.ts) + ')', d: doc });
+    await flush();
+    toast('versione ripristinata');
+  }
+
+  const versionTitle = v => v.name || v.note || 'salvataggio automatico';
+  const fmtTime = ts => new Date(ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  function fmtDay(ts) {
+    const d = new Date(ts), now = new Date(), y = new Date(now);
+    y.setDate(now.getDate() - 1);
+    if (d.toDateString() === now.toDateString()) return 'oggi';
+    if (d.toDateString() === y.toDateString()) return 'ieri';
+    return d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  }
+  const fmtFull = ts => fmtDay(ts) + ' ' + fmtTime(ts);
+  // differenze di una versione rispetto alla mappa attuale
+  function diffDocs(cur, ver) {
+    const a = new Map(cur.nodes.map(n => [n.id, n]));
+    const b = new Map(ver.nodes.map(n => [n.id, n]));
+    let more = 0, less = 0, changed = 0;
+    for (const [id, n] of b) {
+      const o = a.get(id);
+      if (!o) more++;
+      else if ((o.text || '') !== (n.text || '') || (o.img && o.img.id) !== (n.img && n.img.id)) changed++;
+    }
+    for (const id of a.keys()) if (!b.has(id)) less++;
+    const ek = e => e.from + '>' + e.to + ':' + (e.label || '');
+    const ea = new Set(cur.edges.map(ek)), eb = new Set(ver.edges.map(ek));
+    const rel = [...eb].filter(k => !ea.has(k)).length + [...ea].filter(k => !eb.has(k)).length;
+    return { more, less, changed, rel };
+  }
+
+  function valid(d) {
+    return d && Array.isArray(d.nodes) && Array.isArray(d.edges) &&
+      d.nodes.every(n => n && typeof n.id === 'string' && isFinite(n.x) && isFinite(n.y)) &&
+      d.edges.every(e => e && typeof e.id === 'string' && typeof e.from === 'string' && typeof e.to === 'string');
+  }
+
+  // ---------- store: unico punto in cui la mappa cambia ----------
+  // Ogni modifica è un'operazione elementare:
+  //   node.add { node, at? }   node.set { id, set }   node.del { id }
+  //   edge.add { edge, at? }   edge.set { id, set }   edge.del { id }
+  // In `set` il valore null elimina il campo (es. img): a differenza di undefined sopravvive al JSON,
+  // quindi anche alla trasmissione in rete.
+  // Le operazioni si raggruppano in transazioni: una transazione è un passo di Ctrl+Z.
+  // Annullare applica le operazioni inverse invece di ripristinare copie della mappa:
+  // è la stessa forma che servirà per sincronizzare la mappa tra più utenti.
+  const Store = (() => {
+    let tx = null, depth = 0;
+    let undoStack = [], redoStack = [];
+    const listeners = new Set();
+    const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const copyOp = op => op.set ? { ...op, set: { ...op.set } } : { ...op };
+
+    // applica un'operazione alla mappa aperta; restituisce l'inversa, o null se non cambia nulla
+    function exec(op) {
+      const [kind, act] = op.t.split('.');
+      const d = liveDoc();     // durante l'anteprima di una versione le modifiche vanno alla mappa vera
+      const list = kind === 'node' ? d.nodes : d.edges;
+      if (act === 'add') {
+        const item = clone(op[kind]);
+        if (!item || list.some(x => x.id === item.id)) return null;
+        list.splice(op.at == null ? list.length : clamp(op.at, 0, list.length), 0, item);
+        return { t: kind + '.del', id: item.id };
+      }
+      if (act === 'del') {
+        const at = list.findIndex(x => x.id === op.id);
+        if (at < 0) return null;
+        const [item] = list.splice(at, 1);
+        return { t: kind + '.add', [kind]: item, at };
+      }
+      if (act === 'set') {
+        const item = list.find(x => x.id === op.id);
+        if (!item) return null;
+        const prev = {};
+        let changed = false;
+        for (const [k, v] of Object.entries(op.set)) {
+          const cur = item[k] === undefined ? null : item[k];
+          const next = v === undefined ? null : v;
+          if (k === 'id' || same(cur, next)) continue;
+          prev[k] = clone(cur);
+          if (next === null) delete item[k]; else item[k] = clone(next);
+          changed = true;
+        }
+        return changed ? { t: kind + '.set', id: op.id, set: prev } : null;
+      }
+      return null;
+    }
+    // applica una lista di operazioni in ordine: { ops effettivamente applicate, loro inverse }
+    function replay(list) {
+      const ops = [], inv = [];
+      for (const op of list) { const r = exec(op); if (r) { ops.push(op); inv.push(r); } }
+      return { ops, inv };
+    }
+    // più `set` sullo stesso elemento (es. durante un trascinamento) diventano uno solo
+    function compact(t) {
+      const ops = [], inv = [], open = new Map();
+      t.ops.forEach((op, i) => {
+        const [kind, act] = op.t.split('.');
+        const key = kind + ':' + (op.id || op[kind].id);
+        const k = open.get(key);
+        if (act === 'set' && k != null) {
+          Object.assign(ops[k].set, op.set);
+          for (const [f, v] of Object.entries(t.inv[i].set)) if (!(f in inv[k].set)) inv[k].set[f] = v;
+          return;
+        }
+        ops.push(op); inv.push(t.inv[i]);
+        if (act === 'set') open.set(key, ops.length - 1); else open.delete(key);
+      });
+      t.ops = ops; t.inv = inv;
+    }
+    const emit = (ops, origin) => { if (ops.length) for (const fn of listeners) fn(ops, origin); };
+    function record(t) {
+      undoStack.push(t);
+      if (undoStack.length > 300) undoStack.shift();
+      redoStack = [];
+    }
+
+    const api = {
+      // un'operazione; fuori da una transazione ne forma una da sola
+      apply(op) {
+        if (readOnly()) return false;      // mappa condivisa in sola lettura
+        const inv = exec(op);
+        if (!inv) return false;
+        const alone = !depth;
+        if (alone) api.begin();
+        tx.ops.push(copyOp(op)); tx.inv.push(inv);
+        if (alone) api.commit();
+        return true;
+      },
+      begin() { if (!depth++) tx = { ops: [], inv: [] }; },
+      // chiude la transazione (le annidate confluiscono nell'esterna); true se ha cambiato la mappa
+      commit() {
+        if (!depth || --depth) return false;
+        const t = tx; tx = null;
+        if (!t.ops.length) return false;
+        compact(t);
+        record(t);
+        emit(t.ops, 'local');
+        return true;
+      },
+      // annulla la transazione aperta senza lasciare traccia nella cronologia
+      rollback() {
+        if (!depth) return;
+        const t = tx; tx = null; depth = 0;
+        emit(replay(t.inv.slice().reverse()).ops, 'rollback');
+      },
+      transact(fn) {
+        api.begin();
+        try { fn(); } catch (err) { api.rollback(); throw err; }
+        return api.commit();
+      },
+      undo() {
+        if (depth || !undoStack.length) return false;
+        const r = replay(undoStack.pop().inv.slice().reverse());
+        redoStack.push({ ops: r.inv.slice().reverse(), inv: r.ops.slice().reverse() });
+        emit(r.ops, 'undo');
+        return true;
+      },
+      redo() {
+        if (depth || !redoStack.length) return false;
+        const r = replay(redoStack.pop().ops);
+        undoStack.push(r);
+        emit(r.ops, 'redo');
+        return true;
+      },
+      // operazioni arrivate da altri (altre schede, in futuro altri utenti): non entrano nel Ctrl+Z locale
+      applyRemote(ops) {
+        const r = replay(ops);
+        emit(r.ops, 'remote');
+        return r.ops.length > 0;
+      },
+      // nuova mappa aperta: niente transazioni in corso né cronologia
+      reset() { tx = null; depth = 0; undoStack = []; redoStack = []; },
+      canUndo: () => undoStack.length > 0,
+      canRedo: () => redoStack.length > 0,
+      // osservatori: ricevono (ops, origine) con origine local | undo | redo | rollback | remote
+      subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    };
+    return api;
+  })();
+
+  // operazioni di comodo, tutte attraverso lo store
+  const addNode = (node, at) => Store.apply({ t: 'node.add', node, at });
+  const setNode = (id, set) => Store.apply({ t: 'node.set', id, set });
+  const addEdge = (edge, at) => Store.apply({ t: 'edge.add', edge, at });
+  const setEdge = (id, set) => Store.apply({ t: 'edge.set', id, set });
+  const delEdge = id => Store.apply({ t: 'edge.del', id });
+  // elimina concetti e relazioni (le relazioni dei concetti eliminati per prime)
+  function delNodes(ids, edgeIds = []) {
+    ids = new Set(ids);
+    const drop = new Set(edgeIds);
+    for (const e of doc.edges) if (ids.has(e.from) || ids.has(e.to)) drop.add(e.id);
+    for (const id of drop) delEdge(id);
+    for (const id of ids) Store.apply({ t: 'node.del', id });
+  }
+  // operazioni che portano la mappa `cur` a coincidere con `target`
+  function diffOps(cur, target) {
+    const ops = [];
+    const nodeIds = new Set(target.nodes.map(n => n.id)), edgeIds = new Set(target.edges.map(e => e.id));
+    for (const e of cur.edges) if (!edgeIds.has(e.id)) ops.push({ t: 'edge.del', id: e.id });
+    for (const n of cur.nodes) if (!nodeIds.has(n.id)) ops.push({ t: 'node.del', id: n.id });
+    const sync = (kind, now, list) => {
+      const byId = new Map(now.map(x => [x.id, x]));
+      list.forEach((item, i) => {
+        const c = byId.get(item.id);
+        if (!c) return ops.push({ t: kind + '.add', [kind]: item, at: i });
+        const set = { ...item };
+        for (const k of Object.keys(c)) if (!(k in item)) set[k] = null;
+        ops.push({ t: kind + '.set', id: item.id, set });
+      });
+    };
+    sync('node', cur.nodes, target.nodes);
+    sync('edge', cur.edges, target.edges);
+    return ops;
+  }
+
+  // ---------- reazione alle modifiche ----------
+  // Ogni modifica, locale o remota, ridisegna la mappa (una volta sola per giro di eventi)
+  // e la salva. Mentre si scrive un testo o si trascina, il ridisegno aspetta la fine.
+  let renderQueued = false, renderDeferred = false;
+  const busyDom = () => editing || (drag && (drag.type === 'move' || drag.type === 'connect'));
+  function requestRender() {
+    if (renderQueued) return;
+    renderQueued = true;
+    queueMicrotask(() => {
+      if (!renderQueued) return;          // nel frattempo c'è già stato un render()
+      renderQueued = false;
+      if (busyDom()) { renderDeferred = true; return; }
+      pruneSel(); render();
+    });
+  }
+  // ---------- sincronizzazione ----------
+  // Le copie aperte della stessa mappa si scambiano le operazioni dello store:
+  // tra schede dello stesso browser (BroadcastChannel) per le mappe locali,
+  // attraverso il cloud (canale Supabase "map:<id>") per le mappe condivise.
+  //   ops   { mapId, ops }      operazioni applicate in una copia
+  //   hello { mapId }           una copia ha appena aperto la mappa e chiede lo stato attuale
+  //   state { mapId, to, doc }  risposta a hello
+  //   index { id }              una mappa è stata salvata, creata, rinominata o eliminata (solo tra schede)
+  //   access { mapId, gone? }   il proprietario ha cambiato chi può accedere (gone: sta per eliminarla)
+  // Limite noto: due modifiche contemporanee allo stesso campo possono divergere tra le copie;
+  // lo risolverà un CRDT (Yjs).
+  const Sync = (() => {
+    const me = uid();
+    let ch = null;
+    try { ch = new BroadcastChannel('mappa-concettuale'); } catch (_) {}
+    const local = msg => { if (ch) try { ch.postMessage({ ...msg, from: me }); } catch (_) {} };
+    const send = msg => { if (!Cloud.send({ ...msg, from: me })) local(msg); };
+    function receive(m) {
+      if (!m || m.from === me) return;
+      if (m.type === 'index') return onIndex(m.id);
+      if (!mapId || m.mapId !== mapId) return;
+      if (m.type === 'access') return accessChanged(m.mapId, m.gone);
+      if (m.type === 'ops') Store.applyRemote(m.ops);
+      else if (m.type === 'hello') { if (!readOnly()) send({ type: 'state', mapId, to: m.from, doc: liveDoc() }); }
+      else if (m.type === 'state' && m.to === me) Store.applyRemote(diffOps(liveDoc(), m.doc));
+    }
+    if (ch) ch.onmessage = ({ data }) => receive(data);
+    return {
+      receive,
+      ops: ops => { if (mapId) send({ type: 'ops', mapId, ops }); },
+      access: (gone = false) => send({ type: 'access', mapId, gone }),
+      hello: () => send({ type: 'hello', mapId }),
+      index: id => local({ type: 'index', id }),
+    };
+  })();
+  // una mappa è cambiata in un'altra scheda: si aggiorna l'elenco
+  async function onIndex(id) {
+    const rec = await DB.get('maps', id).catch(() => null);
+    if (rec) index.set(id, metaOf(rec));
+    else if (id !== mapId) index.delete(id);
+    else if (!liveDoc().nodes.length && !(index.get(id) || {}).cloud) {
+      // la mappa aperta, vuota, è stata ripulita da un'altra scheda: la si tiene
+      index.set(id, metaOf({ id, doc: liveDoc() }));
+      flush();
+    } else {
+      toast('mappa eliminata in un’altra scheda');
+      index.delete(id);
+      await switchAway();
+    }
+    refreshMapUI();
+  }
+  // permessi cambiati: si rilegge dal server (il messaggio è solo un avviso, decide il server).
+  // Se la mappa sta per essere eliminata, si ricontrolla per qualche secondo.
+  async function accessChanged(id, gone) {
+    for (let i = 0; i < (gone ? 6 : 1); i++) {
+      if (i) await new Promise(r => setTimeout(r, 1000));
+      await Cloud.refresh();
+      refreshMapUI();
+      if (!index.has(id)) break;
+    }
+  }
+  // la mappa aperta non c'è più: si passa alla più recente (o a una nuova)
+  async function switchAway() {
+    exitPreview(false);
+    Cloud.leave();
+    mapId = null; versions = []; versionJSON = ''; brief = null;
+    const next = sortedMaps()[0];
+    await openMap(next ? next.id : await createMap());
+  }
+  const readOnly = () => { const m = mapId && index.get(mapId); return !!(m && m.cloud && m.cloud.role === 'viewer'); };
+
+  // ---------- cloud (Supabase): accesso, mappe condivise, tempo reale ----------
+  // Facoltativo: con url e key vuoti l'app resta solo locale. Istruzioni in SUPABASE.md.
+  // La chiave "anon" (o "publishable") è pubblica per natura: chi può leggere o modificare
+  // cosa lo decidono le regole nel database (supabase/schema.sql).
+  const CLOUD_CONFIG = {
+    url: 'https://pljsdniolycvgzvftmsb.supabase.co',
+    key: 'sb_publishable_GYGIjm9W9V1RVmyE-XIViA_8dieYHJ4',      // chiave pubblica (publishable): i permessi li decide il database
+    appUrl: '',   // indirizzo pubblico dell'app (es. GitHub Pages), messo nelle email d'invito; vuoto = quello della pagina, se è sul web
+  };
+  // Le mappe condivise restano anche in IndexedDB, come copia locale: si aprono subito e
+  // si possono modificare offline. Nel record locale e nell'elenco:
+  //   cloud   { role: owner|editor|viewer, owner: email del proprietario, at: updated_at del server }
+  //   pending true se ci sono modifiche locali non ancora inviate al server
+  const Cloud = (() => {
+    const on = !!(CLOUD_CONFIG.url && CLOUD_CONFIG.key);
+    let sb = null, user = null, ready = false;
+    let chan = null, chanMap = null, live = false, people = [];
+    const pushTimers = new Map(), touches = new Map();
+    let codeSentTo = null, members = [], membersOf = null;
+    const tabKey = uid();
+
+    async function init() {
+      if (!on) return;
+      try {
+        const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+        sb = createClient(CLOUD_CONFIG.url, CLOUD_CONFIG.key, {
+          auth: { storageKey: 'fluidnet-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+        });
+      } catch (_) {
+        toast('cloud non raggiungibile: le mappe condivise restano in sola copia locale');
+        return;
+      }
+      // il callback non deve attendere altre chiamate a Supabase: si rimanda il lavoro
+      sb.auth.onAuthStateChange((ev, session) => setTimeout(() => {
+        if (session) sb.realtime.setAuth(session.access_token);
+        const id = session ? session.user.id : null;
+        if (!ready || id !== (user && user.id)) setUser(session);
+      }, 0));
+    }
+    async function setUser(session) {
+      const prev = user;
+      user = session ? { id: session.user.id, email: (session.user.email || '').toLowerCase() } : null;
+      ready = true;
+      if (prev && (!user || user.id !== prev.id)) await forget();
+      if (user) {
+        codeSentTo = null;
+        await refresh();
+        const m = index.get(mapId);
+        if (m && m.cloud) join(mapId);
+        for (const x of index.values()) if (x.pending) schedule(x.id, 0);
+      }
+      refreshMapUI(); renderShare();
+    }
+
+    // ----- elenco delle mappe condivise -----
+    async function refresh() {
+      if (!user) return;
+      const [maps, mine] = await Promise.all([
+        sb.from('maps').select('id,name,owner,owner_email,doc,brief,created_at,updated_at'),
+        sb.from('map_members').select('map_id,role').eq('email', user.email),
+      ]);
+      if (maps.error) { toast('cloud: elenco delle mappe non disponibile'); return; }
+      const roles = new Map((mine.data || []).map(r => [r.map_id, r.role]));
+      const seen = new Set();
+      for (const r of maps.data) {
+        seen.add(r.id);
+        const role = r.owner === user.id ? 'owner' : roles.get(r.id) || 'viewer';
+        const local = await DB.get('maps', r.id).catch(() => null);
+        const m = index.get(r.id);
+        const cloud = { role, owner: r.owner_email, at: local && local.cloud ? local.cloud.at : null };
+        if (r.id === mapId && m) {          // la mappa aperta si allinea in join()
+          m.cloud = { ...cloud, at: m.cloud ? m.cloud.at : null }; continue;
+        }
+        if (local && local.pending && role !== 'viewer') {
+          local.cloud = cloud; await DB.put('maps', local); index.set(r.id, metaOf(local)); continue;
+        }
+        if (local && local.cloud && local.cloud.at === r.updated_at) {
+          if (local.cloud.role !== role) { local.cloud = cloud; await DB.put('maps', local); }
+          index.set(r.id, metaOf(local)); continue;
+        }
+        const rec = {
+          id: r.id, name: r.name || '', created: Date.parse(r.created_at) || Date.now(), updated: Date.parse(r.updated_at) || Date.now(),
+          doc: valid(r.doc) ? r.doc : { nodes: [], edges: [] },
+          view: local && local.view && isFinite(local.view.k) ? local.view : { x: innerWidth / 2, y: innerHeight / 2, k: 1 },
+          cloud: { ...cloud, at: r.updated_at },
+        };
+        if (r.brief) rec.brief = r.brief;
+        await DB.put('maps', rec);
+        index.set(r.id, metaOf(rec));
+      }
+      // mappe condivise non più visibili: eliminate dal proprietario o accesso revocato
+      for (const m of [...index.values()]) if (m.cloud && !seen.has(m.id)) await lost(m.id);
+    }
+    async function lost(id) {
+      const name = titleOf(index.get(id));
+      await dropMap(id);
+      if (id === mapId) { toast('non hai più accesso a «' + name + '»'); await switchAway(); }
+    }
+    // uscita: le copie locali delle mappe condivise vengono tolte da questo dispositivo
+    async function forget() {
+      leave();
+      for (const m of [...index.values()]) if (m.cloud) await dropMap(m.id);
+      if (mapId && !index.has(mapId)) await switchAway();
+    }
+
+    // ----- invio delle modifiche al server -----
+    // ogni modifica locale (non quelle ricevute da altri) segna la mappa da inviare
+    function touch(id) {
+      const m = index.get(id);
+      if (!m || !m.cloud || m.cloud.role === 'viewer') return;
+      m.pending = true;
+      touches.set(id, (touches.get(id) || 0) + 1);
+      schedule(id, 1200);
+    }
+    function schedule(id, delay) {
+      if (!user) return;
+      clearTimeout(pushTimers.get(id));
+      pushTimers.set(id, setTimeout(() => push(id), delay));
+    }
+    let pushWarned = 0;
+    async function push(id) {
+      pushTimers.delete(id);
+      const m = index.get(id);
+      if (!user || !m || !m.cloud || m.cloud.role === 'viewer' || !m.pending) return;
+      const n = touches.get(id) || 0;
+      if (id === mapId) await flush();
+      const rec = await DB.get('maps', id).catch(() => null);
+      if (!rec) return;
+      const { data, error } = await sb.from('maps')
+        .update({ name: rec.name || '', doc: rec.doc, brief: rec.brief || null, updated_at: new Date().toISOString() })
+        .eq('id', id).select('updated_at').maybeSingle();
+      if (error || !data) {
+        if (Date.now() - pushWarned > 60e3) { pushWarned = Date.now(); toast('cloud: modifiche non ancora inviate, riprovo'); }
+        schedule(id, 15e3);
+        return;
+      }
+      const cur = index.get(id); if (!cur || !cur.cloud) return;
+      cur.cloud.at = data.updated_at;
+      if ((touches.get(id) || 0) === n) cur.pending = false;   // nel frattempo nessuna nuova modifica
+      if (id === mapId) await flush();
+      else { const r = await DB.get('maps', id); if (r) { r.cloud = cur.cloud; r.pending = cur.pending || undefined; await DB.put('maps', r); } }
+    }
+    async function pushAll() {
+      for (const m of [...index.values()]) if (m.pending) { clearTimeout(pushTimers.get(m.id)); await push(m.id); }
+    }
+
+    // ----- tempo reale sulla mappa aperta -----
+    function join(id) {
+      const m = index.get(id);
+      if (!user || !m || !m.cloud) return false;
+      if (chan && chanMap === id) return true;
+      leave();
+      chanMap = id;
+      (async () => {
+        // prima lo stato salvato sul server, poi quello delle copie aperte (hello)
+        const { data: r, error } = await sb.from('maps').select('name,doc,brief,owner_email,updated_at').eq('id', id).maybeSingle();
+        if (chanMap !== id) return;
+        if (!error && !r) return lost(id);
+        if (r) {
+          if (m.pending && m.cloud.role !== 'viewer') schedule(id, 0);
+          else if (r.updated_at !== m.cloud.at && valid(r.doc)) {
+            Store.applyRemote(diffOps(liveDoc(), r.doc));
+            m.name = r.name || '';
+            brief = r.brief && typeof r.brief.text === 'string' ? r.brief : null;
+            savedBrief = JSON.stringify(brief);    // arriva dal server: non va rimandato indietro
+            m.cloud.at = r.updated_at;
+            flush(); refreshMapUI(); renderAI();
+          }
+          m.cloud.owner = r.owner_email;
+        }
+        loadMissingAssets();
+        chan = sb.channel('map:' + id, { config: { private: true, broadcast: { self: false }, presence: { key: tabKey } } });
+        chan.on('broadcast', { event: 'm' }, ({ payload }) => Sync.receive(payload))
+          .on('presence', { event: 'sync' }, () => {
+            const seen = new Map();
+            for (const [k, list] of Object.entries(chan.presenceState())) {
+              if (k === tabKey) continue;
+              for (const p of list) if (p.email) seen.set(p.email, (seen.get(p.email) || 0) + 1);
+            }
+            people = [...seen.keys()];
+            renderPeople();
+          })
+          .subscribe(status => {
+            if (chanMap !== id) return;
+            if (status === 'SUBSCRIBED') {
+              live = true;
+              chan.track({ email: user.email });
+              if (!readOnly()) Sync.hello();
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              live = false;
+              toast('tempo reale non disponibile: le modifiche si salvano comunque');
+            } else if (status === 'CLOSED') live = false;
+            renderPeople();
+          });
+      })();
+      return true;
+    }
+    function leave() {
+      if (chan) { try { sb.removeChannel(chan); } catch (_) {} }
+      chan = null; chanMap = null; live = false; people = [];
+      renderPeople();
+    }
+    function send(msg) {
+      if (!chan || !live || chanMap !== mapId) return false;
+      chan.send({ type: 'broadcast', event: 'm', payload: msg });
+      return true;
+    }
+
+    // ----- immagini (Storage, percorso <mappa>/<immagine>) -----
+    const canWrite = mid => { const m = index.get(mid); return !!(user && m && m.cloud && m.cloud.role !== 'viewer'); };
+    async function uploadAsset(mid, aid, blob) {
+      if (!canWrite(mid)) return;
+      const { error } = await sb.storage.from('assets').upload(mid + '/' + aid, blob, { contentType: blob.type || 'application/octet-stream', upsert: false });
+      if (error && !/exists|duplicate/i.test(error.message || '')) toast('cloud: immagine non caricata');
+    }
+    async function fetchAsset(mid, aid) {
+      const m = index.get(mid);
+      if (!user || !m || !m.cloud) return null;
+      const { data, error } = await sb.storage.from('assets').download(mid + '/' + aid);
+      return error ? null : data;
+    }
+
+    // ----- azioni del pannello -----
+    async function sendCode(email) {
+      const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+      if (error) throw error;
+      codeSentTo = email;
+    }
+    async function verify(code) {
+      const { error } = await sb.auth.verifyOtp({ email: codeSentTo, token: code, type: 'email' });
+      if (error) throw error;
+    }
+    async function logout() {
+      await pushAll();
+      await sb.auth.signOut();
+    }
+    // una mappa locale diventa condivisa (resta lo stesso id)
+    async function upload(id) {
+      if (id === mapId) await flush();
+      const rec = await DB.get('maps', id);
+      if (!rec) return;
+      const { data, error } = await sb.from('maps')
+        .insert({ id, name: rec.name || '', doc: rec.doc, brief: rec.brief || null })
+        .select('owner_email,updated_at').single();
+      if (error) throw error;
+      const m = index.get(id);
+      m.cloud = { role: 'owner', owner: data.owner_email, at: data.updated_at };
+      m.pending = false;
+      for (const aid of usedAssets(rec.doc)) {
+        const a = await DB.get('assets', aid).catch(() => null);
+        if (a) await uploadAsset(id, aid, a.blob);
+      }
+      if (id === mapId) { await flush(); join(id); }
+      else { rec.cloud = m.cloud; await DB.put('maps', rec); Sync.index(id); }
+    }
+    // eliminazione dal cloud: il proprietario la elimina per tutti, gli altri escono dalla condivisione
+    async function remove(id) {
+      const m = index.get(id);
+      if (!m || !m.cloud) return true;
+      if (!user) { toast('accedi per eliminare o lasciare una mappa condivisa'); return false; }
+      let error;
+      if (m.cloud.role === 'owner') {
+        if (id === chanMap) Sync.access(true);     // dopo l'eliminazione il canale non accetta più messaggi
+        const files = await sb.storage.from('assets').list(id, { limit: 1000 });
+        if (files.data && files.data.length) await sb.storage.from('assets').remove(files.data.map(f => id + '/' + f.name));
+        ({ error } = await sb.from('maps').delete().eq('id', id));
+      } else {
+        ({ error } = await sb.from('map_members').delete().eq('map_id', id).eq('email', user.email));
+      }
+      if (error) { toast('cloud: operazione non riuscita'); return false; }
+      if (id === chanMap) leave();
+      return true;
+    }
+    async function loadMembers(id) {
+      const { data } = await sb.from('map_members').select('email,role').eq('map_id', id).order('added_at');
+      if (id !== mapId) return;
+      members = data || []; membersOf = id;
+      renderMembers();
+    }
+    async function invite(id, email, role) {
+      const { error } = await sb.from('map_members').upsert({ map_id: id, email, role });
+      if (error) throw error;
+      await loadMembers(id);
+    }
+    async function setRole(id, email, role) {
+      const { error } = await sb.from('map_members').update({ role }).eq('map_id', id).eq('email', email);
+      if (error) throw error;
+      Sync.access();
+      await loadMembers(id);
+    }
+    async function uninvite(id, email) {
+      const { error } = await sb.from('map_members').delete().eq('map_id', id).eq('email', email);
+      if (error) throw error;
+      Sync.access();
+      await loadMembers(id);
+    }
+
+    return {
+      init, join, leave, send, touch, schedule, pushAll, refresh,
+      uploadAsset, fetchAsset, sendCode, verify, logout, upload, remove,
+      loadMembers, invite, setRole, uninvite,
+      state: () => ({ on, ready, user, codeSentTo, live, people, members: membersOf === mapId ? members : null }),
+      resetCode: () => { codeSentTo = null; },
+    };
+  })();
+
+  // ---------- pannello di condivisione ----------
+  const shareEl = $('#share'), shareBody = $('#sharebody');
+  function toggleShare(open = !shareEl.classList.contains('open')) {
+    if (open) { toggleHistory(false); toggleAI(false); }
+    shareEl.classList.toggle('open', open);
+    $('#b-share').classList.toggle('on', open);
+    if (open) {
+      renderShare();
+      const m = index.get(mapId);
+      if (m && m.cloud && Cloud.state().user) Cloud.loadMembers(mapId);   // elenco aggiornato a ogni apertura
+    }
+  }
+  const roleName = r => r === 'owner' ? 'proprietario' : r === 'editor' ? 'può modificare' : 'può solo vedere';
+  function renderShare() {
+    if (!shareEl.classList.contains('open')) return;
+    if (shareBody.contains(document.activeElement) && document.activeElement.matches('input')) return;   // non interrompere chi scrive
+    const st = Cloud.state();
+    const m = index.get(mapId);
+    const title = esc(titleOf(m));
+    let h = '';
+    if (!st.on) {
+      h = `<div class="sbox"><p>La condivisione non è ancora configurata.</p>
+        <p class="note">Servono un progetto Supabase gratuito e due valori in <code>CLOUD_CONFIG</code> dentro index.html: le istruzioni sono in <b>SUPABASE.md</b>.</p></div>`;
+    } else if (!st.ready) {
+      h = `<div class="sbox"><p class="note">collegamento al cloud…</p></div>`;
+    } else if (!st.user && !st.codeSentTo) {
+      h = `<form class="sbox" data-sform="email"><p>Accedi per condividere le mappe e modificarle insieme ad altre persone.</p>
+        <label>la tua email<input class="field" name="email" type="email" required placeholder="nome@esempio.it" autocomplete="email" spellcheck="false"></label>
+        <div class="row"><button class="tbtn primary">invia il codice</button><span class="note">ti arriva un codice via email</span></div>
+        <span class="err" hidden></span></form>`;
+    } else if (!st.user) {
+      h = `<form class="sbox" data-sform="code"><p>Codice inviato a <b>${esc(st.codeSentTo)}</b>.</p>
+        <label>codice dall'email<input class="field" name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" placeholder="123456" spellcheck="false"></label>
+        <div class="row"><button class="tbtn primary">accedi</button><button type="button" class="tbtn" data-sact="restart">cambia email</button></div>
+        <span class="err" hidden></span></form>`;
+    } else {
+      if (!m || !m.cloud) {
+        h += `<div class="sbox"><p><b>${title}</b> è solo su questo dispositivo.</p>
+          <p class="note">Spostandola nel cloud potrai invitare altre persone per email e modificarla insieme in tempo reale. Cronologia delle versioni e chiave Gemini restano su questo dispositivo.</p>
+          <div class="row"><button class="tbtn primary" data-sact="upload">sposta nel cloud</button></div><span class="err" hidden></span></div>`;
+      } else {
+        h += `<div class="sbox"><p id="sharepeople"></p></div>`;
+        if (m.cloud.role === 'owner') {
+          h += `<form class="sbox" data-sform="invite"><label>invita per email<input class="field" name="email" type="email" required placeholder="nome@esempio.it" spellcheck="false"></label>
+            <div class="row"><select class="field" name="role"><option value="editor">può modificare</option><option value="viewer">può solo vedere</option></select><button class="tbtn primary">invita</button></div>
+            <p class="note">Si apre il tuo programma di posta con un messaggio d'invito già scritto: premi Invia. Chi inviti accede all'app con quella email e trova la mappa nell'elenco.</p><span class="err" hidden></span></form>`;
+        } else {
+          h += `<div class="sbox"><p>Condivisa con te da <b>${esc(m.cloud.owner || '?')}</b>: ${m.cloud.role === 'editor' ? 'puoi modificarla' : 'puoi solo vederla'}.</p>
+            <div class="row"><button class="tbtn" data-sact="leave">esci dalla condivisione</button></div></div>`;
+        }
+        h += `<ul class="plist" id="sharemembers"></ul>`;
+      }
+      if (appLink()) {
+        h += `<div class="sbox"><p class="note">link dell'app da mandare a chi inviti:</p><div class="row"><input class="field" readonly value="${esc(appLink())}"></div></div>`;
+      }
+      h += `<div class="sbox"><div class="row"><span class="note" style="flex:1">accesso come <b>${esc(st.user.email)}</b></span><button class="tbtn" data-sact="logout">esci</button></div></div>`;
+    }
+    shareBody.innerHTML = h;
+    renderPeople();
+    if (st.user && m && m.cloud) { renderMembers(); if (!st.members) Cloud.loadMembers(mapId); }
+  }
+  function renderPeople() {
+    const st = Cloud.state();
+    const n = st.people.length;
+    const badge = $('#sharebadge');
+    badge.hidden = !n; badge.textContent = n;
+    const el = $('#sharepeople');
+    if (!el) return;
+    if (!st.live) el.innerHTML = '<span class="note">collegamento in tempo reale…</span>';
+    else if (!n) el.innerHTML = '<span class="note">nessun altro sta guardando questa mappa adesso</span>';
+    else el.innerHTML = 'online ora: ' + st.people.map(e => '<b>' + esc(e) + '</b>').join(', ');
+  }
+  function renderMembers() {
+    const ul = $('#sharemembers'); if (!ul) return;
+    const m = index.get(mapId); if (!m || !m.cloud) return;
+    const st = Cloud.state();
+    const owner = m.cloud.role === 'owner';
+    const rows = [`<li><div class="info"><div class="mname">${esc(m.cloud.owner || '')}</div><div class="mmeta">proprietario</div></div></li>`];
+    if (!st.members) rows.push('<li class="none">…</li>');
+    else for (const p of st.members) {
+      const act = owner
+        ? `<div class="act"><select class="field" data-role="${esc(p.email)}"><option value="editor"${p.role === 'editor' ? ' selected' : ''}>modifica</option><option value="viewer"${p.role === 'viewer' ? ' selected' : ''}>lettura</option></select><button class="btn" data-sact="mail" data-email="${esc(p.email)}" data-r="${esc(p.role)}" title="manda di nuovo l'email d'invito">${ICON_MAIL}</button><button class="btn" data-sact="uninvite" data-email="${esc(p.email)}" title="togli l'accesso">${ICON_DEL}</button></div>`
+        : '';
+      rows.push(`<li><div class="info"><div class="mname">${esc(p.email)}</div><div class="mmeta">${roleName(p.role)}</div></div>${act}</li>`);
+    }
+    ul.innerHTML = rows.join('');
+    $('#sharecount').textContent = st.members ? st.members.length + 1 : '';
+  }
+  function appLink() {
+    if (CLOUD_CONFIG.appUrl) return CLOUD_CONFIG.appUrl;
+    return /^https?:$/.test(location.protocol) && location.hostname !== 'fluidnet.local' ? location.origin + location.pathname : '';
+  }
+  // email d'invito scritta dal programma di posta di chi invita (mailto:): niente server di posta da configurare
+  function inviteMail(email, role) {
+    const name = titleOf(index.get(mapId));
+    const link = appLink();
+    const body = [
+      'Ciao,',
+      '',
+      `ti ho invitato a ${role === 'viewer' ? 'vedere' : 'modificare insieme a me'} la mappa "${name}" su Fluid Net.`,
+      '',
+      'Per aprirla:',
+      `1. vai su ${link || "l'app Fluid Net"}`,
+      `2. premi il pulsante di condivisione in alto (o il tasto C) e accedi con questo indirizzo: ${email}`,
+      '3. inserisci il codice che ti arriva per email: la mappa comparirà nel tuo elenco.',
+    ].join('\n');
+    const a = document.createElement('a');
+    a.href = 'mailto:' + encodeURIComponent(email).replace(/%40/g, '@')
+      + '?subject=' + encodeURIComponent('Ti ho condiviso una mappa su Fluid Net')
+      + '&body=' + encodeURIComponent(body);
+    a.click();   // un clic vero: così si apre il programma di posta anche nell'app per Mac
+  }
+  function shareError(el, err) {
+    const box = el.closest('.sbox') || el;
+    const e = box.querySelector('.err');
+    const msg = (err && err.message) || 'operazione non riuscita';
+    if (e) { e.hidden = false; e.textContent = msg; } else toast(msg);
+  }
+  shareBody.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, kind = f.dataset.sform, btn = f.querySelector('button.primary');
+    if (btn) btn.disabled = true;
+    if (shareBody.contains(document.activeElement)) document.activeElement.blur();   // così il pannello si può ridisegnare
+    try {
+      if (kind === 'email') { await Cloud.sendCode(f.email.value.trim().toLowerCase()); renderShare(); }
+      else if (kind === 'code') { await Cloud.verify(f.code.value.trim()); toast('accesso eseguito'); }
+      else if (kind === 'invite') {
+        const email = f.email.value.trim().toLowerCase();
+        const role = f.role.value;
+        await Cloud.invite(mapId, email, role);
+        f.email.value = '';
+        toast('invitato: ' + email + ' — manda l\'email che si è aperta');
+        inviteMail(email, role);
+      }
+    } catch (err) { shareError(f, err); }
+    if (btn && btn.isConnected) btn.disabled = false;
+  });
+  shareBody.addEventListener('click', async e => {
+    const b = e.target.closest('[data-sact]'); if (!b) return;
+    const act = b.dataset.sact;
+    try {
+      if (act === 'restart') { Cloud.resetCode(); renderShare(); }
+      else if (act === 'logout') { await Cloud.logout(); toast('sei uscito: le mappe condivise sono state tolte da questo dispositivo'); }
+      else if (act === 'upload') {
+        b.disabled = true;
+        await Cloud.upload(mapId);
+        refreshMapUI(); renderShare();
+        toast('mappa nel cloud: ora puoi invitare altre persone');
+      }
+      else if (act === 'leave') {
+        if (!b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'confermi?'; return; }
+        const id = mapId;
+        if (await Cloud.remove(id)) { await dropMap(id); await switchAway(); toast('sei uscito dalla condivisione'); }
+      }
+      else if (act === 'uninvite') await Cloud.uninvite(mapId, b.dataset.email);
+      else if (act === 'mail') inviteMail(b.dataset.email, b.dataset.r);
+    } catch (err) {
+      b.disabled = false;
+      shareError(b, err.code === '23505' ? { message: 'esiste già una mappa con questo identificativo nel cloud' } : err);
+    }
+  });
+  shareBody.addEventListener('change', async e => {
+    const s = e.target.closest('select[data-role]'); if (!s) return;
+    try { await Cloud.setRole(mapId, s.dataset.role, s.value); } catch (err) { toast(err.message || 'ruolo non cambiato'); }
+  });
+  shareBody.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.target.blur(); toggleShare(false); } });
+  $('#b-share').onclick = () => toggleShare();
+  $('#b-shareclose').onclick = () => toggleShare(false);
+
+  // immagini aggiunte altrove: il file è nell'archivio locale (altra scheda) o nel cloud
+  async function loadMissingAssets() {
+    const mid = mapId;
+    const refs = new Map();
+    for (const n of liveDoc().nodes) if (n.img && !assets.has(n.img.id)) refs.set(n.img.id, n.img);
+    let added = false;
+    for (const [id, ref] of refs) {
+      let a = await DB.get('assets', id).catch(() => null);
+      if (!a) {
+        const blob = await Cloud.fetchAsset(mid, id);
+        if (blob) { a = { id, mapId: mid, blob, w: ref.w, h: ref.h }; await DB.put('assets', a).catch(() => {}); }
+      }
+      if (a && mid === mapId && !assets.has(id)) { assets.set(id, { blob: a.blob, url: URL.createObjectURL(a.blob), w: a.w, h: a.h }); added = true; }
+    }
+    if (added) requestRender();
+  }
+  Store.subscribe((ops, origin) => {
+    requestRender();
+    save();
+    if (origin === 'remote') loadMissingAssets();
+    else { Sync.ops(ops); Cloud.touch(mapId); }
+  });
+
+  // ---------- history ----------
+  function undo() { if (!previewing && !thinking() && !readOnly()) Store.undo(); }
+  function redo() { if (!previewing && !thinking() && !readOnly()) Store.redo(); }
+
+  // ---------- view ----------
+  function applyView() {
+    world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`;
+    const g = 24 * view.k;
+    vp.style.backgroundSize = `${g}px ${g}px`;
+    vp.style.backgroundPosition = `${view.x}px ${view.y}px`;
+    $('#zoomlabel').textContent = Math.round(view.k * 100) + '%';
+  }
+  function toWorld(cx, cy) {
+    const r = vp.getBoundingClientRect();
+    return { x: (cx - r.left - view.x) / view.k, y: (cy - r.top - view.y) / view.k };
+  }
+  function zoomAt(cx, cy, factor) {
+    const k = clamp(view.k * factor, 0.15, 4);
+    const wx = (cx - view.x) / view.k, wy = (cy - view.y) / view.k;
+    view.k = k; view.x = cx - wx * k; view.y = cy - wy * k;
+    applyView(); save();
+  }
+  function centerWorld() { return toWorld(innerWidth / 2, innerHeight / 2); }
+  function fit() {
+    if (!doc.nodes.length) { view = { x: innerWidth / 2, y: innerHeight / 2, k: 1 }; applyView(); save(); return; }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const n of doc.nodes) {
+      const el = nodeEls.get(n.id);
+      const w = el ? el.offsetWidth : 100, h = el ? el.offsetHeight : 36;
+      x0 = Math.min(x0, n.x - w / 2); x1 = Math.max(x1, n.x + w / 2);
+      y0 = Math.min(y0, n.y - h / 2); y1 = Math.max(y1, n.y + h / 2);
+    }
+    const pad = 100;
+    const k = clamp(Math.min((innerWidth - pad * 2) / (x1 - x0), (innerHeight - pad * 2) / (y1 - y0)), 0.15, 1.5);
+    view.k = k;
+    view.x = innerWidth / 2 - ((x0 + x1) / 2) * k;
+    view.y = innerHeight / 2 - ((y0 + y1) / 2) * k;
+    applyView(); save();
+  }
+
+  // ---------- render ----------
+  function render() {
+    renderQueued = renderDeferred = false;
+    clearGhost();
+    nodesEl.textContent = ''; labelsEl.textContent = '';
+    nodeEls.clear(); labelEls.clear();
+    for (const n of doc.nodes) {
+      const el = document.createElement('div');
+      el.className = 'node';
+      el.dataset.id = n.id;
+      el.style.left = n.x + 'px'; el.style.top = n.y + 'px';
+      if (n.img) {
+        el.classList.add('has-pic');
+        const d = picSize(n.img);
+        const im = document.createElement('img');
+        im.className = 'pic'; im.alt = ''; im.draggable = false;
+        im.style.width = d.w + 'px'; im.style.height = d.h + 'px';
+        const a = assets.get(n.img.id);
+        if (a) im.src = a.url;
+        const x = document.createElement('button');
+        x.className = 'pic-x'; x.title = 'rimuovi immagine';
+        x.innerHTML = '<svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+        el.append(im, x);
+      }
+      const t = document.createElement('div');
+      t.className = 'text';
+      linkify(t, n.text || '');
+      el.appendChild(t);
+      for (const s of ['t', 'r', 'b', 'l']) {
+        const h = document.createElement('div');
+        h.className = 'handle ' + s;
+        el.appendChild(h);
+      }
+      nodesEl.appendChild(el);
+      nodeEls.set(n.id, el);
+    }
+    for (const e of doc.edges) if (e.label) makeLabel(e);
+    renderEdges();
+    updateSel();
+    $('#empty').classList.toggle('hidden', doc.nodes.length > 0);
+  }
+  function makeLabel(e) {
+    const el = document.createElement('div');
+    el.className = 'edge-label';
+    el.dataset.edge = e.id;
+    linkify(el, e.label || '');
+    labelsEl.appendChild(el);
+    labelEls.set(e.id, el);
+    return el;
+  }
+
+  // link cliccabili: http(s)://…, www.…, indirizzi email
+  const LINK_RE = /((?:https?:\/\/|www\.)[^\s<>"]+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/gi;
+  function linkify(el, text) {
+    el.textContent = '';
+    let last = 0;
+    for (const m of text.matchAll(LINK_RE)) {
+      let s = m[0];
+      if (m[1]) {
+        // punteggiatura finale non fa parte del link (le parentesi bilanciate sì)
+        while (/[.,;:!?'"\]}>)]$/.test(s)) {
+          if (s.endsWith(')') && (s.match(/\(/g) || []).length >= (s.match(/\)/g) || []).length) break;
+          s = s.slice(0, -1);
+        }
+      }
+      if (!s) continue;
+      if (m.index > last) el.append(text.slice(last, m.index));
+      const a = document.createElement('a');
+      a.className = 'link';
+      a.textContent = s;
+      a.href = m[1] ? (/^www\./i.test(s) ? 'https://' + s : s) : 'mailto:' + s;
+      a.title = a.href;
+      a.target = '_blank'; a.rel = 'noopener noreferrer'; a.draggable = false;
+      el.append(a);
+      last = m.index + s.length;
+    }
+    if (last < text.length) el.append(text.slice(last));
+  }
+  function picSize(img) {
+    const w = img.w || 200, h = img.h || 150;
+    const s = Math.min(1, 200 / w, 240 / h);
+    return { w: Math.max(1, Math.round(w * s)), h: Math.max(1, Math.round(h * s)) };
+  }
+
+  function boxOf(id) {
+    const n = getNode(id), el = nodeEls.get(id);
+    return { x: n.x, y: n.y, w: el ? el.offsetWidth : 80, h: el ? el.offsetHeight : 34 };
+  }
+  function clipRect(c, hw, hh, dx, dy) {
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if (ax < 1e-6 && ay < 1e-6) return { x: c.x, y: c.y };
+    const t = Math.min(ax ? hw / ax : Infinity, ay ? hh / ay : Infinity);
+    return { x: c.x + dx * t, y: c.y + dy * t };
+  }
+  function edgeGeom(a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, gap = 4;
+    const p1 = clipRect(a, a.w / 2 + gap, a.h / 2 + gap, dx, dy);
+    const p2 = clipRect(b, b.w / 2 + gap, b.h / 2 + gap, -dx, -dy);
+    const len = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
+    const ux = (p2.x - p1.x) / len, uy = (p2.y - p1.y) / len;
+    const L = 9, W = 4;
+    const base = { x: p2.x - ux * L, y: p2.y - uy * L };
+    const head = [p2, { x: base.x - uy * W, y: base.y + ux * W }, { x: base.x + uy * W, y: base.y - ux * W }];
+    return { p1, p2, base, head, mid: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }, ok: (p2.x - p1.x) * dx + (p2.y - p1.y) * dy > 0 };
+  }
+  function renderEdges() {
+    edgeLayer.textContent = '';
+    for (const e of doc.edges) {
+      if (!getNode(e.from) || !getNode(e.to)) continue;
+      const g = edgeGeom(boxOf(e.from), boxOf(e.to));
+      const grp = document.createElementNS(SVGNS, 'g');
+      grp.dataset.edge = e.id;
+      if (sel.edge === e.id) grp.classList.add('selected');
+      if (g.ok) {
+        const hit = document.createElementNS(SVGNS, 'line');
+        const line = document.createElementNS(SVGNS, 'line');
+        for (const l of [hit, line]) {
+          l.setAttribute('x1', g.p1.x); l.setAttribute('y1', g.p1.y);
+          l.setAttribute('x2', g.base.x); l.setAttribute('y2', g.base.y);
+        }
+        hit.setAttribute('x2', g.p2.x); hit.setAttribute('y2', g.p2.y);
+        hit.setAttribute('class', 'edge-hit');
+        line.setAttribute('class', 'edge-line');
+        const head = document.createElementNS(SVGNS, 'polygon');
+        head.setAttribute('points', g.head.map(p => p.x + ',' + p.y).join(' '));
+        head.setAttribute('class', 'edge-head');
+        grp.append(line, head, hit);
+      }
+      edgeLayer.appendChild(grp);
+      const lab = labelEls.get(e.id);
+      if (lab) { lab.style.left = g.mid.x + 'px'; lab.style.top = g.mid.y + 'px'; }
+    }
+  }
+
+  // ---------- selection ----------
+  function pruneSel() {
+    for (const id of [...sel.nodes]) if (!getNode(id)) sel.nodes.delete(id);
+    if (sel.edge && !getEdge(sel.edge)) sel.edge = null;
+  }
+  function clearSel() { sel.nodes.clear(); sel.edge = null; }
+  function updateSel() {
+    for (const [id, el] of nodeEls) el.classList.toggle('selected', sel.nodes.has(id));
+    document.querySelectorAll('[data-edge]').forEach(el => el.classList.toggle('selected', el.dataset.edge === sel.edge));
+    $('#b-del').disabled = !sel.nodes.size && !sel.edge;
+    $('#b-link').disabled = sel.nodes.size < 2;
+    $('#b-child').disabled = sel.nodes.size !== 1;
+    $('#b-undo').disabled = !Store.canUndo();
+    $('#b-redo').disabled = !Store.canRedo();
+    updateAIScope();
+  }
+
+  // ---------- mutations ----------
+  function freeSpot(x, y) {
+    let guard = 0;
+    while (guard++ < 50 && doc.nodes.some(n => Math.abs(n.x - x) < 110 && Math.abs(n.y - y) < 44)) y += 56;
+    return { x, y };
+  }
+  // un concetto nuovo resta in una transazione aperta finché non se ne conferma il testo:
+  // annullando la scrittura sparisce senza lasciare traccia (vedi finishEdit)
+  function addNodeAt(x, y) {
+    if (editing) finishEdit(true);
+    const n = { id: uid(), x: Math.round(x), y: Math.round(y), text: '' };
+    Store.begin();
+    addNode(n);
+    clearSel(); sel.nodes.add(n.id);
+    render();
+    editNode(n.id, true);
+    return n;
+  }
+  function addChild(parentId, at) {
+    if (editing) finishEdit(true);
+    const p = getNode(parentId); if (!p) return;
+    let pos;
+    if (at) pos = at;
+    else {
+      const kids = doc.edges.filter(e => e.from === parentId).length;
+      const offs = [0, 1, -1, 2, -2, 3, -3];
+      pos = freeSpot(p.x + offs[kids % offs.length] * 190, p.y + 110);
+    }
+    const n = { id: uid(), x: Math.round(pos.x), y: Math.round(pos.y), text: '' };
+    Store.begin();
+    addNode(n);
+    addEdge({ id: uid(), from: parentId, to: n.id, label: '' });
+    clearSel(); sel.nodes.add(n.id);
+    render();
+    editNode(n.id, true);
+  }
+  function hasEdge(a, b) { return doc.edges.some(e => e.from === a && e.to === b); }
+  function connect(a, b) {
+    if (a === b || hasEdge(a, b)) return false;
+    return addEdge({ id: uid(), from: a, to: b, label: '' });
+  }
+  function linkSelected() {
+    const ids = [...sel.nodes];
+    if (ids.length < 2) return;
+    Store.transact(() => { for (let i = 0; i < ids.length - 1; i++) connect(ids[i], ids[i + 1]); });
+  }
+  function deleteSel() {
+    if (!sel.nodes.size && !sel.edge) return;
+    Store.transact(() => delNodes(sel.nodes, sel.edge ? [sel.edge] : []));
+    clearSel();
+  }
+
+  // ---------- editing ----------
+  function makeEditable(el) {
+    try { el.contentEditable = 'plaintext-only'; } catch (_) { el.contentEditable = 'true'; }
+    if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
+    el.focus();
+    const r = document.createRange(); r.selectNodeContents(el);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    el.addEventListener('keydown', onEditKey);
+    el.addEventListener('blur', onEditBlur);
+    el.addEventListener('paste', onEditPaste);
+    el.addEventListener('input', renderEdges);
+  }
+  // fresh: concetto appena creato, la cui transazione è ancora aperta
+  function editNode(id, fresh = false) {
+    if (editing) finishEdit(true);
+    const el = nodeEls.get(id);
+    if (!el) { if (fresh) Store.commit(); return; }
+    const t = el.querySelector('.text');
+    t.textContent = getNode(id).text || '';
+    el.classList.add('editing');
+    editing = { kind: 'node', id, el: t, host: el, fresh };
+    makeEditable(t);
+  }
+  function editEdge(id) {
+    if (editing) finishEdit(true);
+    const e = getEdge(id); if (!e) return;
+    let lab = labelEls.get(id);
+    if (!lab) { lab = makeLabel(e); renderEdges(); }
+    lab.textContent = e.label || '';
+    lab.classList.add('editing');
+    editing = { kind: 'edge', id, el: lab, host: lab };
+    makeEditable(lab);
+  }
+  function onEditKey(ev) {
+    ev.stopPropagation();
+    if (ev.isComposing) return;
+    if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); finishEdit(true); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); finishEdit(false); }
+    else if (ev.key === 'Tab' && editing && editing.kind === 'node') {
+      ev.preventDefault();
+      const id = editing.id;
+      finishEdit(true);
+      if (getNode(id)) addChild(id);
+    }
+  }
+  function onEditBlur() { if (editing && editing.el === this) finishEdit(true); }
+  function onEditPaste(ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const imgs = imageFiles((ev.clipboardData || {}).files);
+    if (imgs.length && editing && editing.kind === 'node') {
+      const id = editing.id;
+      editing.keep = true;
+      finishEdit(true);
+      addImages(imgs, null, id);
+      return;
+    }
+    const text = (ev.clipboardData || window.clipboardData).getData('text/plain');
+    document.execCommand('insertText', false, text);
+  }
+  function finishEdit(commit) {
+    const ed = editing; if (!ed) return;
+    editing = null;
+    ed.el.removeEventListener('keydown', onEditKey);
+    ed.el.removeEventListener('blur', onEditBlur);
+    ed.el.removeEventListener('paste', onEditPaste);
+    ed.el.removeEventListener('input', renderEdges);
+    ed.el.contentEditable = 'false';
+    const val = ed.el.innerText.replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    if (ed.kind === 'node') {
+      const n = getNode(ed.id);
+      const allowEmpty = ed.keep || (n && n.img);
+      if (ed.fresh) {
+        if (!n || !commit || (!val && !allowEmpty)) { Store.rollback(); pruneSel(); }
+        else { setNode(ed.id, { text: val }); Store.commit(); }
+      } else if (n && commit && (val || allowEmpty) && val !== (n.text || '')) {
+        setNode(ed.id, { text: val });
+      }
+    } else {
+      const e = getEdge(ed.id);
+      if (e && commit && val !== (e.label || '')) setEdge(ed.id, { label: val });
+    }
+    render(); save();
+  }
+
+  // ---------- pointer ----------
+  vp.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0 && ev.button !== 1) return;
+    closeMenu(); closeMaps();
+    if (editing && editing.host.contains(ev.target)) return;
+    if (editing) finishEdit(true);
+
+    const p = toWorld(ev.clientX, ev.clientY);
+    const handle = ev.target.closest('.handle');
+    const nodeEl = ev.target.closest('.node');
+    const edgeEl = ev.target.closest('[data-edge]');
+    const link = ev.button === 0 && !ev.shiftKey ? ev.target.closest('a.link') : null;
+    linkDown = link ? { href: link.href, x: ev.clientX, y: ev.clientY } : null;
+
+    if (previewing || thinking() || readOnly()) {   // anteprima, Gemini al lavoro o mappa condivisa in lettura
+      if (!previewing && ev.button === 0 && (nodeEl || edgeEl || handle) && !link) lockedToast();
+      drag = { type: 'pan', sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y };
+      vp.classList.add('panning');
+      vp.setPointerCapture(ev.pointerId);
+      return;
+    }
+
+    if (ev.button === 0 && nodeEl && ev.target.closest('.pic-x')) {
+      ev.preventDefault();
+      removeImage(nodeEl.dataset.id);
+      return;
+    }
+
+    if (ev.button === 0) {
+      const key = handle || link ? null : nodeEl ? 'n:' + nodeEl.dataset.id : edgeEl ? 'e:' + edgeEl.dataset.edge : 'bg';
+      const now = performance.now();
+      if (key && lastDown && lastDown.key === key && now - lastDown.t < 400 &&
+          Math.hypot(ev.clientX - lastDown.x, ev.clientY - lastDown.y) < 6 && !ev.shiftKey) {
+        lastDown = null; drag = null;
+        ev.preventDefault();
+        setTimeout(() => handleDouble(key, p), 0);
+        return;
+      }
+      lastDown = { key, t: now, x: ev.clientX, y: ev.clientY };
+    }
+
+    if (ev.button === 1) {
+      drag = { type: 'pan', sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y };
+      vp.classList.add('panning');
+    } else if (handle && nodeEl) {
+      const id = nodeEl.dataset.id;
+      drag = { type: 'connect', from: id, p, target: null };
+      const n = getNode(id);
+      temp.setAttribute('x1', n.x); temp.setAttribute('y1', n.y);
+      temp.setAttribute('x2', p.x); temp.setAttribute('y2', p.y);
+      temp.style.display = '';
+    } else if (nodeEl) {
+      const id = nodeEl.dataset.id;
+      sel.edge = null;
+      if (ev.shiftKey) { sel.nodes.has(id) ? sel.nodes.delete(id) : sel.nodes.add(id); }
+      else if (!sel.nodes.has(id)) { sel.nodes.clear(); sel.nodes.add(id); }
+      const orig = new Map();
+      for (const sid of sel.nodes) { const n = getNode(sid); if (n) orig.set(sid, { x: n.x, y: n.y }); }
+      drag = { type: 'move', id, p, cx: ev.clientX, cy: ev.clientY, orig, moved: false, shift: ev.shiftKey };
+    } else if (edgeEl) {
+      sel.nodes.clear(); sel.edge = edgeEl.dataset.edge;
+      drag = null;
+    } else if (ev.shiftKey) {
+      drag = { type: 'marquee', sx: ev.clientX, sy: ev.clientY, base: new Set(sel.nodes) };
+      sel.edge = null;
+    } else {
+      clearSel();
+      drag = { type: 'pan', sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y };
+      vp.classList.add('panning');
+    }
+    updateSel();
+    if (drag) vp.setPointerCapture(ev.pointerId);
+  });
+
+  vp.addEventListener('pointermove', ev => {
+    if (!drag) return;
+    if (drag.type === 'pan') {
+      view.x = drag.vx + ev.clientX - drag.sx;
+      view.y = drag.vy + ev.clientY - drag.sy;
+      applyView();
+    } else if (drag.type === 'move') {
+      if (!drag.moved && Math.hypot(ev.clientX - drag.cx, ev.clientY - drag.cy) < 3) return;
+      if (!drag.moved) Store.begin();   // tutto il trascinamento è un solo passo di Ctrl+Z
+      drag.moved = true;
+      const p = toWorld(ev.clientX, ev.clientY);
+      const dx = p.x - drag.p.x, dy = p.y - drag.p.y;
+      for (const [id, o] of drag.orig) {
+        const n = getNode(id); if (!n) continue;
+        setNode(id, { x: Math.round(o.x + dx), y: Math.round(o.y + dy) });
+        const el = nodeEls.get(id);
+        el.style.left = n.x + 'px'; el.style.top = n.y + 'px';
+      }
+      renderEdges();
+    } else if (drag.type === 'connect') {
+      const p = toWorld(ev.clientX, ev.clientY);
+      temp.setAttribute('x2', p.x); temp.setAttribute('y2', p.y);
+      const under = document.elementFromPoint(ev.clientX, ev.clientY);
+      const t = under && under.closest('.node');
+      const tid = t && t.dataset.id !== drag.from ? t.dataset.id : null;
+      if (tid !== drag.target) {
+        if (drag.target) nodeEls.get(drag.target)?.classList.remove('target');
+        if (tid) nodeEls.get(tid)?.classList.add('target');
+        drag.target = tid;
+      }
+    } else if (drag.type === 'marquee') {
+      const r = vp.getBoundingClientRect();
+      const x0 = Math.min(drag.sx, ev.clientX), y0 = Math.min(drag.sy, ev.clientY);
+      const x1 = Math.max(drag.sx, ev.clientX), y1 = Math.max(drag.sy, ev.clientY);
+      Object.assign(marquee.style, { display: 'block', left: (x0 - r.left) + 'px', top: (y0 - r.top) + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
+      const a = toWorld(x0, y0), b = toWorld(x1, y1);
+      sel.nodes = new Set(drag.base);
+      for (const n of doc.nodes) if (n.x >= a.x && n.x <= b.x && n.y >= a.y && n.y <= b.y) sel.nodes.add(n.id);
+      updateSel();
+    }
+  });
+
+  function endDrag(ev) {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (renderDeferred) requestRender();   // modifiche remote arrivate durante il trascinamento
+    vp.classList.remove('panning');
+    if (d.type === 'pan') save();
+    else if (d.type === 'move') {
+      if (d.moved) { Store.commit(); updateSel(); }
+      else if (!d.shift && sel.nodes.size > 1) { sel.nodes.clear(); sel.nodes.add(d.id); updateSel(); }
+    } else if (d.type === 'connect') {
+      temp.style.display = 'none';
+      if (d.target) nodeEls.get(d.target)?.classList.remove('target');
+      if (ev.type === 'pointercancel') return;
+      if (d.target) {
+        connect(d.from, d.target);
+      } else {
+        const p = toWorld(ev.clientX, ev.clientY);
+        const from = getNode(d.from);
+        if (from && Math.hypot(p.x - from.x, p.y - from.y) > 60) addChild(d.from, p);
+      }
+    } else if (d.type === 'marquee') {
+      marquee.style.display = 'none';
+    }
+  }
+  vp.addEventListener('pointerup', endDrag);
+  vp.addEventListener('pointercancel', endDrag);
+  // apertura dei link: clic senza trascinamento
+  vp.addEventListener('pointerup', ev => {
+    const l = linkDown; linkDown = null;
+    if (!l || Math.hypot(ev.clientX - l.x, ev.clientY - l.y) >= 3) return;
+    if (l.href.startsWith('mailto:')) location.href = l.href;
+    else window.open(l.href, '_blank', 'noopener');
+  });
+  vp.addEventListener('pointercancel', () => { linkDown = null; });
+  // niente navigazione nativa: la gestiamo noi sopra
+  vp.addEventListener('click', ev => { if (ev.target.closest('a.link')) ev.preventDefault(); });
+  vp.addEventListener('auxclick', ev => { if (ev.target.closest('a.link')) ev.preventDefault(); });
+
+  function handleDouble(key, p) {
+    if (key.startsWith('n:')) { const id = key.slice(2); clearSel(); sel.nodes.add(id); updateSel(); editNode(id); }
+    else if (key.startsWith('e:')) { const id = key.slice(2); clearSel(); sel.edge = id; updateSel(); editEdge(id); }
+    else addNodeAt(p.x, p.y);
+  }
+
+  vp.addEventListener('wheel', ev => {
+    ev.preventDefault();
+    const r = vp.getBoundingClientRect();
+    if (ev.ctrlKey || ev.metaKey) {
+      zoomAt(ev.clientX - r.left, ev.clientY - r.top, Math.exp(-clamp(ev.deltaY * (ev.deltaMode ? 16 : 1), -25, 25) * 0.01));
+    } else {
+      const m = ev.deltaMode === 1 ? 16 : 1;
+      view.x -= ev.deltaX * m; view.y -= ev.deltaY * m;
+      applyView(); save();
+    }
+  }, { passive: false });
+
+  // ---------- keyboard ----------
+  document.addEventListener('keydown', ev => {
+    if (editing) return;
+    if (ev.target.closest && ev.target.closest('input, textarea, [contenteditable="true"]')) return;
+    const mod = ev.metaKey || ev.ctrlKey;
+    const k = ev.key;
+    if ($('#help').classList.contains('open')) {
+      if (k === 'Escape' || k === '?') { ev.preventDefault(); toggleHelp(false); }
+      return;
+    }
+    if (thinking() && !previewing) {
+      const lk = k.toLowerCase();
+      if (k === 'Escape') { ev.preventDefault(); aiBusy.ctrl.abort(); return; }
+      const ok = mod ? ['0', '=', '+', '-', 's'].includes(lk) : k.length === 1 && 'ftme?+=-'.includes(lk);
+      if (!ok) {
+        if (mod || k.length === 1 || ['Delete', 'Backspace', 'Enter', 'Tab'].includes(k)) { ev.preventDefault(); if (!mod || 'zyac'.includes(lk)) lockedToast(); }
+        return;
+      }
+    }
+    if (readOnly() && !previewing) {
+      const lk = k.toLowerCase();
+      const ok = k === 'Escape' || (mod ? ['0', '=', '+', '-', 's', 'a'].includes(lk) : k.length === 1 && 'ftmhc?+=-'.includes(lk));
+      if (!ok) {
+        if (mod || k.length === 1 || ['Delete', 'Backspace', 'Enter', 'Tab'].includes(k)) { ev.preventDefault(); if (!mod || 'zy'.includes(lk)) lockedToast(); }
+        return;
+      }
+    }
+    if (previewing) {
+      const lk = k.toLowerCase();
+      if (k === 'Escape') { ev.preventDefault(); exitPreview(); return; }
+      const ok = mod ? ['0', '=', '+', '-', 's'].includes(lk) : k.length === 1 && 'ftmhc?+=-'.includes(lk);
+      if (!ok) { if (mod || k.length === 1 || ['Delete', 'Backspace', 'Enter', 'Tab'].includes(k)) ev.preventDefault(); return; }
+    }
+    if (mod) {
+      const lk = k.toLowerCase();
+      if (lk === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); }
+      else if (lk === 'y') { ev.preventDefault(); redo(); }
+      else if (lk === 'a') { ev.preventDefault(); sel.edge = null; sel.nodes = new Set(doc.nodes.map(n => n.id)); updateSel(); }
+      else if (lk === 's') { ev.preventDefault(); exportJSON(); }
+      else if (k === '0') { ev.preventDefault(); setZoom(1); }
+      else if (k === '=' || k === '+') { ev.preventDefault(); zoomCenter(1.2); }
+      else if (k === '-') { ev.preventDefault(); zoomCenter(1 / 1.2); }
+      return;
+    }
+    if (ev.altKey) return;
+    switch (k) {
+      case 'Delete': case 'Backspace': ev.preventDefault(); deleteSel(); break;
+      case 'Escape': clearSel(); updateSel(); closeMenu(); closeMaps(); toggleHistory(false); toggleAI(false); toggleShare(false); break;
+      case 'c': case 'C': ev.preventDefault(); toggleShare(); break;
+      case 'h': case 'H': ev.preventDefault(); toggleHistory(); break;
+      case 'e': case 'E': ev.preventDefault(); toggleAI(); break;
+      case 'm': case 'M': ev.preventDefault(); toggleMaps(); break;
+      case 'Enter':
+        ev.preventDefault();
+        if (sel.nodes.size === 1) editNode([...sel.nodes][0]);
+        else if (sel.edge) editEdge(sel.edge);
+        else newAtCenter();
+        break;
+      case 'Tab':
+        ev.preventDefault();
+        if (sel.nodes.size === 1) addChild([...sel.nodes][0]);
+        break;
+      case 'n': case 'N': ev.preventDefault(); newAtCenter(); break;
+      case 'l': case 'L': linkSelected(); break;
+      case 'f': case 'F': fit(); break;
+      case 't': case 'T': toggleTheme(); break;
+      case '?': toggleHelp(true); break;
+      case '+': case '=': zoomCenter(1.2); break;
+      case '-': zoomCenter(1 / 1.2); break;
+    }
+  });
+
+  function newAtCenter() {
+    const c = centerWorld();
+    const p = freeSpot(c.x, c.y);
+    addNodeAt(p.x, p.y);
+  }
+  function zoomCenter(f) { zoomAt(innerWidth / 2, innerHeight / 2, f); }
+  function setZoom(k) { zoomCenter(k / view.k); }
+
+  // ---------- chrome ----------
+  function toggleTheme() {
+    document.documentElement.classList.toggle('dark');
+    save();
+  }
+  function toggleHelp(open) { $('#help').classList.toggle('open', open); }
+  let toastTimer;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+  const menu = $('#exportmenu');
+  function closeMenu() { menu.classList.remove('open'); $('#b-export').classList.remove('on'); }
+
+  $('#b-add').onclick = newAtCenter;
+  $('#b-child').onclick = () => { if (sel.nodes.size === 1) addChild([...sel.nodes][0]); };
+  $('#b-link').onclick = linkSelected;
+  $('#b-del').onclick = deleteSel;
+  $('#b-undo').onclick = undo;
+  $('#b-redo').onclick = redo;
+  $('#b-fit').onclick = fit;
+  $('#b-theme').onclick = toggleTheme;
+  $('#b-help').onclick = () => toggleHelp(true);
+  $('#b-helpclose').onclick = () => toggleHelp(false);
+  $('#help').addEventListener('pointerdown', e => { if (e.target.id === 'help') toggleHelp(false); });
+  $('#b-zin').onclick = () => zoomCenter(1.2);
+  $('#b-zout').onclick = () => zoomCenter(1 / 1.2);
+  $('#zoomlabel').onclick = () => setZoom(1);
+  $('#b-new').onclick = newMap;
+  $('#b-open').onclick = () => $('#file').click();
+  $('#file').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; for (const f of fs) await importFile(f); };
+
+  // ---------- elenco mappe ----------
+  const mapsEl = $('#maps'), mapList = $('#maplist'), mapSearch = $('#mapsearch');
+  function toggleMaps(open = !mapsEl.classList.contains('open')) {
+    mapsEl.classList.toggle('open', open);
+    $('#b-maps').classList.toggle('on', open);
+    if (open) { mapSearch.value = ''; renderMapList(); mapSearch.focus(); }
+  }
+  function closeMaps() { if (mapsEl.classList.contains('open')) toggleMaps(false); }
+  function refreshMapUI() {
+    const t = titleOf(index.get(mapId));
+    $('#mapname').textContent = t;
+    document.title = t + ' — mappa';
+    document.body.classList.toggle('readonly', readOnly());
+    renderMapList();
+    renderShare();
+  }
+  const fmtDate = ts => {
+    const d = new Date(ts), now = new Date();
+    const time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    if (d.toDateString() === now.toDateString()) return 'oggi ' + time;
+    const y = new Date(now); y.setDate(now.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return 'ieri ' + time;
+    return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  };
+  const ICON_MAIL = '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
+  const ICON_EDIT = '<svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+  const ICON_DEL = '<svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>';
+  function renderMapList() {
+    if (!mapsEl.classList.contains('open')) return;
+    if (mapList.querySelector('input.rename')) return;   // non interrompere una rinomina
+    const q = mapSearch.value.trim().toLowerCase();
+    const all = sortedMaps();
+    const list = all.filter(m => !q || titleOf(m).toLowerCase().includes(q) || m.search.includes(q));
+    $('#mapcount').textContent = all.length;
+    mapList.textContent = '';
+    for (const m of list) {
+      const li = document.createElement('li');
+      li.dataset.id = m.id;
+      if (m.id === mapId) li.classList.add('cur');
+      li.innerHTML = `<div class="info"><div class="mname"></div><div class="mmeta"></div></div>
+        <div class="act"><button class="btn" data-act="rename" title="rinomina">${ICON_EDIT}</button><button class="btn" data-act="del" title="elimina">${ICON_DEL}</button></div>`;
+      const nm = li.querySelector('.mname');
+      nm.textContent = titleOf(m);
+      if (!m.name && !m.first) nm.classList.add('untitled');
+      const meta = li.querySelector('.mmeta');
+      meta.textContent = `${m.count} concett${m.count === 1 ? 'o' : 'i'} · ${fmtDate(m.updated)}`;
+      if (m.cloud) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = m.cloud.role === 'owner' ? 'cloud' : m.cloud.role === 'editor' ? 'condivisa' : 'sola lettura';
+        tag.title = m.cloud.role === 'owner' ? 'nel cloud, tua' : 'condivisa con te da ' + (m.cloud.owner || '?');
+        meta.prepend(tag);
+        if (m.cloud.role !== 'owner') li.querySelector('[data-act="del"]').title = 'esci dalla condivisione';
+        if (m.cloud.role === 'viewer') li.querySelector('[data-act="rename"]').remove();
+      }
+      mapList.appendChild(li);
+    }
+    if (!list.length) {
+      const li = document.createElement('li');
+      li.className = 'none';
+      li.textContent = q ? 'nessuna mappa trovata' : 'nessuna mappa';
+      mapList.appendChild(li);
+    }
+  }
+  function startRename(li) {
+    const m = index.get(li.dataset.id); if (!m) return;
+    inlineEdit(li.querySelector('.mname'), m.name || m.first || '', 'titolo della mappa',
+      val => renameMap(m.id, val.slice(0, 120)).then(renderMapList), renderMapList);
+  }
+  mapList.addEventListener('click', e => {
+    const li = e.target.closest('li[data-id]'); if (!li) return;
+    const act = e.target.closest('[data-act]');
+    const id = li.dataset.id;
+    if (act && act.dataset.act === 'rename') { startRename(li); return; }
+    if (act && act.dataset.act === 'del') {
+      // conferma in due passi
+      if (!act.classList.contains('confirm')) {
+        act.classList.add('confirm'); act.textContent = 'elimina?';
+        setTimeout(() => { if (act.isConnected) { act.classList.remove('confirm'); act.innerHTML = ICON_DEL; } }, 3000);
+        return;
+      }
+      const name = titleOf(index.get(id));
+      const shared = (index.get(id) || {}).cloud;
+      deleteMap(id).then(ok => { if (ok) toast((shared && shared.role !== 'owner' ? 'sei uscito dalla condivisione: ' : 'mappa eliminata: ') + name); });
+      return;
+    }
+    if (id !== mapId) openMap(id).then(() => { closeMaps(); fitIfOffscreen(); });
+    else closeMaps();
+  });
+  mapList.addEventListener('dblclick', e => {
+    const li = e.target.closest('li[data-id]');
+    if (li && !e.target.closest('[data-act]')) startRename(li);
+  });
+  mapSearch.addEventListener('input', renderMapList);
+  mapSearch.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); closeMaps(); }
+    else if (e.key === 'Enter') { e.preventDefault(); const li = mapList.querySelector('li[data-id]'); if (li) li.click(); }
+  });
+  $('#b-maps').onclick = e => { e.stopPropagation(); toggleMaps(); };
+  $('#b-mapnew').onclick = newMap;
+  $('#b-mapsclose').onclick = closeMaps;
+  document.addEventListener('pointerdown', e => {
+    if (!mapsEl.contains(e.target) && !e.target.closest('#b-maps') && !vp.contains(e.target)) closeMaps();
+  });
+  function fitIfOffscreen() {
+    if (!doc.nodes.length) return;
+    const r = { x0: -view.x / view.k, y0: -view.y / view.k, x1: (innerWidth - view.x) / view.k, y1: (innerHeight - view.y) / view.k };
+    if (!doc.nodes.some(n => n.x > r.x0 && n.x < r.x1 && n.y > r.y0 && n.y < r.y1)) fit();
+  }
+
+  // ---------- esplodi concetti: suggerimenti AI (Gemini) ----------
+  // Gemini legge la mappa e propone modifiche; nessuna viene applicata senza approvazione.
+  const AI_STORE = 'mappa-concettuale.ai';
+  const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
+  const FALLBACK_MODEL = 'gemini-2.5-flash';
+  const aiEl = $('#ai'), aiList = $('#ailist');
+  let aiCfg = (() => { try { return JSON.parse(localStorage.getItem(AI_STORE)) || {}; } catch (_) { return {}; } })();
+  const saveAiCfg = () => { try { localStorage.setItem(AI_STORE, JSON.stringify(aiCfg)); } catch (_) {} };
+  const aiState = new Map();   // mapId -> { items, note, error, refs, versioned }
+  let aiBusy = null;           // { ctrl, mid } durante una richiesta
+  let aiSettings = false;
+  const aiOf = mid => { let s = aiState.get(mid); if (!s) aiState.set(mid, s = { items: [], note: '', error: '', refs: new Map(), versioned: false }); return s; };
+
+  const SUG_KINDS = ['add_concept', 'add_link', 'edit_concept', 'edit_link', 'remove_link', 'remove_concept'];
+  const AI_SCHEMA = {
+    type: 'OBJECT',
+    properties: {
+      summary: { type: 'STRING', description: 'una o due frasi di commento sulla mappa' },
+      suggestions: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            kind: { type: 'STRING', enum: SUG_KINDS },
+            ref: { type: 'STRING', description: 'add_concept: id del nuovo concetto (n1, n2, ...)' },
+            text: { type: 'STRING', description: 'add_concept / edit_concept: testo del concetto' },
+            parent: { type: 'STRING', description: 'add_concept: id del concetto (esistente o nuovo) da cui parte la relazione' },
+            label: { type: 'STRING', description: 'frase-legame della relazione' },
+            from: { type: 'STRING' },
+            to: { type: 'STRING' },
+            node: { type: 'STRING', description: 'edit_concept / remove_concept: id del concetto' },
+            edge: { type: 'STRING', description: 'edit_link / remove_link: id della relazione' },
+            reason: { type: 'STRING', description: 'perché è utile, in una frase' },
+          },
+          required: ['kind', 'reason'],
+        },
+      },
+    },
+    required: ['summary', 'suggestions'],
+  };
+  const AI_SYSTEM = `Sei un esperto di mappe concettuali (metodo di Novak) e aiuti a estenderle e migliorarle.
+Ricevi una mappa: concetti con id c1, c2, … e relazioni orientate con id r1, r2, …; una relazione si legge come proposizione «da · etichetta · a» (es. «piante · producono · ossigeno»).
+Proponi suggerimenti concreti, di questi tipi:
+- add_concept: nuovo concetto. text breve (1–5 parole), ref univoco (n1, n2, …), parent = id del concetto esistente o nuovo da cui parte la relazione, label = frase-legame breve (di solito un verbo) che formi una proposizione corretta «parent label text». Un nuovo concetto può avere come parent un altro nuovo concetto (usa il suo ref).
+- add_link: collegamento trasversale tra due concetti (esistenti o nuovi): from, to, label.
+- edit_concept: node = id, text = nuovo testo (più preciso, corretto o meglio formulato).
+- edit_link: edge = id, label = nuova frase-legame (relazioni senza etichetta o vaghe).
+- remove_link / remove_concept: solo se chiaramente errati o ridondanti.
+Regole: scrivi nella stessa lingua della mappa; non duplicare concetti già presenti; privilegia l'approfondimento dei concetti chiave, i collegamenti trasversali tra rami diversi e le etichette mancanti; ogni suggerimento ha reason, una frase sola. Da 8 a 15 suggerimenti, dal più importante. Usa solo gli id forniti o i ref che crei.`;
+
+  // descrizione della mappa: scritta una volta, poi rimandata a Gemini in ogni richiesta come contesto stabile
+  const BRIEF_SPEC = 'ciò che hai compreso della mappa, in 80–160 parole di prosa semplice (niente elenchi, niente markdown, niente id come c1 o r2), ' +
+    'nella lingua della mappa: argomento e domanda focale, a chi sembra rivolta e a che livello, come è organizzata (concetto principale, rami, concetti chiave), ' +
+    'lacune o punti deboli evidenti. Servirà come contesto stabile per le richieste successive.';
+  const BRIEF_SYSTEM = `Sei un esperto di mappe concettuali (metodo di Novak).
+Ricevi una mappa: concetti con id c1, c2, … e relazioni orientate con id r1, r2, …; una relazione si legge come proposizione «da · etichetta · a».
+Scrivi in understanding ${BRIEF_SPEC}`;
+  const BRIEF_SCHEMA = { type: 'OBJECT', properties: { understanding: { type: 'STRING' } }, required: ['understanding'] };
+  function aiSchema(withBrief) {
+    if (!withBrief) return AI_SCHEMA;
+    return {
+      ...AI_SCHEMA,
+      properties: { understanding: { type: 'STRING', description: BRIEF_SPEC }, ...AI_SCHEMA.properties },
+      required: ['understanding', ...AI_SCHEMA.required],
+      propertyOrdering: ['understanding', 'summary', 'suggestions'],
+    };
+  }
+  const cleanBrief = t => String(t || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000);
+  let briefUndo = null;        // { mid, brief }: la descrizione prima dell'ultima rigenerazione
+
+  function toggleAI(open = !aiEl.classList.contains('open')) {
+    if (open && previewing) return;
+    if (open) { toggleHistory(false); toggleShare(false); }
+    aiEl.classList.toggle('open', open);
+    $('#b-ai').classList.toggle('on', open);
+    if (!open) { clearGhost(); syncThinking(); return; }
+    if (!aiCfg.key) aiSettings = true;
+    renderAI();
+    (aiCfg.key && !aiSettings ? $('#aiprompt') : $('#aikey')).focus();
+  }
+  function updateAIScope() {
+    if (!aiEl.classList.contains('open')) return;
+    const n = [...sel.nodes].filter(getNode).length;
+    $('#aiscope').textContent = !doc.nodes.length ? 'mappa vuota: descrivi l’argomento qui sopra'
+      : n === 1 ? 'sul concetto selezionato' : n ? `sui ${n} concetti selezionati` : 'su tutta la mappa (seleziona concetti per concentrarti su quelli)';
+  }
+
+  // --- testo dei suggerimenti ---
+  const shortText = t => { t = (t || '').replace(/\s+/g, ' ').trim(); return t.length > 40 ? t.slice(0, 39) + '…' : t || '(vuoto)'; };
+  function resolveRef(s, x) {   // id reale del nodo, oppure null
+    if (!x) return null;
+    if (x[0] === '@') { const id = s.refs.get(x.slice(1)); return id && getNode(id) ? id : null; }
+    return getNode(x) ? x : null;
+  }
+  function nameOf(s, x) {
+    const id = resolveRef(s, x);
+    if (id) return shortText(getNode(id).text);
+    if (x && x[0] === '@') { const it = s.items.find(i => i.kind === 'add_concept' && i.ref === x.slice(1)); if (it) return shortText(it.text); }
+    return '?';
+  }
+  const conceptItem = (s, x) => x && x[0] === '@' ? s.items.find(i => i.kind === 'add_concept' && i.ref === x.slice(1)) : null;
+  const refsOf = it => [it.parent, it.from, it.to].filter(x => x && x[0] === '@');
+  // stato: 'ok' | { wait: [item] } (servono prima nuovi concetti) | { stale: motivo }
+  function checkItem(s, it) {
+    const wait = [];
+    for (const r of refsOf(it)) {
+      if (resolveRef(s, r)) continue;
+      const c = conceptItem(s, r);
+      if (!c || c.status !== 'pending') return { stale: 'il concetto «' + (c ? shortText(c.text) : '?') + '» non è stato aggiunto' };
+      wait.push(c);
+    }
+    for (const x of [it.parent, it.from, it.to, it.node]) if (x && x[0] !== '@' && !getNode(x)) return { stale: 'un concetto coinvolto è stato eliminato' };
+    if (it.edge && !getEdge(it.edge)) return { stale: 'la relazione non esiste più' };
+    if (it.kind === 'add_link') {
+      const a = resolveRef(s, it.from), b = resolveRef(s, it.to);
+      if (a && b && hasEdge(a, b)) return { stale: 'collegamento già presente' };
+    }
+    return wait.length ? { wait } : 'ok';
+  }
+
+  // --- posizionamento dei nuovi concetti ---
+  function sizeOf(n) { const el = nodeEls.get(n.id); return el ? { w: el.offsetWidth, h: el.offsetHeight } : { w: 120, h: 36 }; }
+  // ingombro stimato di un concetto dal suo testo (font monospace da 13px, max 28 caratteri per riga)
+  const estSize = text => {
+    const len = (text || '').length || 8, cols = Math.min(len, 28);
+    return { w: cols * 7.8 + 27, h: Math.ceil(len / 28) * 18.2 + 19 };
+  };
+  function freeAround(ax, ay, base = Math.PI / 2, text = '', label = '') {
+    const { w: W, h: H } = estSize(text);
+    const gapX = Math.max(70, Math.min(label.length, 24) * 7.2 + 50);
+    // margine largo: tra due concetti deve starci l'etichetta della relazione
+    const boxes = doc.nodes.map(n => ({ n, ...sizeOf(n) }));
+    const segs = doc.edges.map(e => [getNode(e.from), getNode(e.to)]).filter(([a, b]) => a && b);
+    const segDist = (x, y, a, b) => {
+      const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1;
+      const t = clamp(((x - a.x) * dx + (y - a.y) * dy) / L, 0, 1);
+      return Math.hypot(a.x + t * dx - x, a.y + t * dy - y);
+    };
+    const inBox = (x, y, b, pad) => Math.abs(b.n.x - x) < b.w / 2 + pad && Math.abs(b.n.y - y) < b.h / 2 + pad;
+    const busy = (x, y) =>
+      // troppo vicino a un concetto
+      boxes.some(b => Math.abs(b.n.x - x) < (b.w + W) / 2 + gapX && Math.abs(b.n.y - y) < (b.h + H) / 2 + 40) ||
+      // sopra una relazione esistente
+      segs.some(([a, b]) => segDist(x, y, a, b) < Math.max(W, H) / 2 + 24) ||
+      // la nuova freccia dal genitore attraverserebbe un altro concetto
+      boxes.some(b => b.n.x !== ax || b.n.y !== ay ? [0.2, 0.35, 0.5, 0.65, 0.8].some(t => inBox(ax + (x - ax) * t, ay + (y - ay) * t, b, 14)) : false);
+    // per ogni direzione la distanza minima libera; vince il compromesso tra vicino e "in direzione del ramo"
+    let best = null;
+    for (let i = 0; i < 24; i++) {
+      const dev = Math.ceil(i / 2) * Math.PI / 12;
+      const a = base + (i % 2 ? dev : -dev);
+      for (let r = 140; r <= 760; r += 20) {
+        const x = ax + Math.cos(a) * r * 1.3, y = ay + Math.sin(a) * r * 0.75;
+        if (busy(x, y)) continue;
+        const score = r * (1 + 1.2 * dev / Math.PI);
+        if (!best || score < best.score) best = { x: Math.round(x), y: Math.round(y), score };
+        break;
+      }
+    }
+    return best || { x: Math.round(ax), y: Math.round(ay + 600) };
+  }
+  function placeFor(parentId, text, label = '') {
+    if (parentId) {
+      // il ramo cresce verso l'esterno: stessa direzione con cui si arriva al genitore
+      const p = getNode(parentId);
+      const inc = doc.edges.find(e => e.to === parentId && getNode(e.from));
+      const g = inc && getNode(inc.from);
+      return freeAround(p.x, p.y, g ? Math.atan2(p.y - g.y, p.x - g.x) : Math.PI / 2, text, label);
+    }
+    if (!doc.nodes.length) { const c = centerWorld(); return { x: Math.round(c.x), y: Math.round(c.y) }; }
+    const c = centerWorld();
+    return freeAround(c.x, c.y - 170, Math.PI / 2, text);
+  }
+
+  // --- applicazione ---
+  function applyItem(s, it) {
+    const R = x => resolveRef(s, x);
+    switch (it.kind) {
+      case 'add_concept': {
+        const pid = R(it.parent);
+        if (it.parent && !pid) return false;
+        const pos = placeFor(pid, it.text, it.label);
+        const n = { id: uid(), x: pos.x, y: pos.y, text: it.text };
+        addNode(n);
+        s.refs.set(it.ref, n.id);
+        if (pid) addEdge({ id: uid(), from: pid, to: n.id, label: it.label || '' });
+        break;
+      }
+      case 'add_link': {
+        const a = R(it.from), b = R(it.to);
+        if (!a || !b || a === b) return false;
+        if (!hasEdge(a, b)) addEdge({ id: uid(), from: a, to: b, label: it.label || '' });
+        break;
+      }
+      case 'edit_concept': if (!getNode(it.node)) return false; setNode(it.node, { text: it.text }); break;
+      case 'edit_link': if (!getEdge(it.edge)) return false; setEdge(it.edge, { label: it.label }); break;
+      case 'remove_link': delEdge(it.edge); break;
+      case 'remove_concept':
+        if (!getNode(it.node)) return false;
+        delNodes([it.node]);
+        break;
+    }
+    it.status = 'applied';
+    return true;
+  }
+  // approva uno o più suggerimenti, con i nuovi concetti da cui dipendono
+  async function approve(list) {
+    if (previewing || thinking() || readOnly()) return;
+    if (editing) finishEdit(true);
+    const s = aiOf(mapId);
+    const todo = new Set();
+    const add = it => {
+      if (it.status !== 'pending' || todo.has(it)) return;
+      const c = checkItem(s, it);
+      if (c.stale) return;
+      todo.add(it);
+      if (c.wait) c.wait.forEach(add);
+    };
+    list.forEach(add);
+    if (!todo.size) return;
+    if (!s.versioned && doc.nodes.length && JSON.stringify(doc) !== versionJSON) await createVersion({ note: 'prima dei suggerimenti AI' });
+    s.versioned = true;
+    let done = 0, progress = true;
+    const before = new Set(doc.nodes.map(n => n.id));
+    // tutti i suggerimenti approvati insieme sono un solo passo di Ctrl+Z
+    Store.transact(() => {
+      while (progress) {        // più passate: prima i concetti, poi ciò che ne dipende
+        progress = false;
+        for (const it of todo) {
+          if (it.status !== 'pending') continue;
+          const c = checkItem(s, it);
+          if (c === 'ok' && applyItem(s, it)) { done++; progress = true; }
+        }
+      }
+    });
+    if (done) {
+      focusOn(doc.nodes.filter(n => !before.has(n.id)));
+      const extra = done - list.filter(i => i.status === 'applied').length;
+      if (list.length === 1 && extra > 0) toast(`applicato insieme a ${extra} concett${extra === 1 ? 'o' : 'i'} da cui dipende`);
+      else if (list.length > 1) toast(`${done} suggeriment${done === 1 ? 'o applicato' : 'i applicati'} — Ctrl/Cmd Z per annullare`);
+    }
+    renderAI();
+  }
+  function reject(list) {
+    const s = aiOf(mapId);
+    const drop = it => {
+      if (it.status !== 'pending') return;
+      it.status = 'rejected';
+      // chi dipende da un concetto scartato non è più applicabile
+      if (it.kind === 'add_concept') s.items.filter(x => refsOf(x).includes('@' + it.ref)).forEach(drop);
+    };
+    list.forEach(drop);
+    clearGhost();
+    renderAI();
+  }
+
+  // --- pannello ---
+  function describe(s, it) {
+    const B = x => `<b>«${esc(nameOf(s, x))}»</b>`;
+    const rel = l => l ? `<span class="rel">${esc(l)}</span>` : '<span class="rel">(senza etichetta)</span>';
+    switch (it.kind) {
+      case 'add_concept': return ['nuovo concetto', `<b>«${esc(it.text)}»</b>` + (it.parent ? `<br>${B(it.parent)} → ${rel(it.label)} → <b>«${esc(shortText(it.text))}»</b>` : '')];
+      case 'add_link': return ['nuovo collegamento', `${B(it.from)} → ${rel(it.label)} → ${B(it.to)}`];
+      case 'edit_concept': return ['modifica concetto', `<span class="old">${esc(shortText(it.old))}</span> → <b>«${esc(it.text)}»</b>`];
+      case 'edit_link': {
+        const e = getEdge(it.edge);
+        return ['modifica relazione', e ? `${B(e.from)} → <span class="old">${esc(e.label || '(senza etichetta)')}</span> ${rel(it.label)} → ${B(e.to)}` : rel(it.label)];
+      }
+      case 'remove_link': {
+        const e = getEdge(it.edge);
+        return ['rimuovi relazione', e ? `${B(e.from)} → ${rel(e.label)} → ${B(e.to)}` : ''];
+      }
+      case 'remove_concept': {
+        const k = doc.edges.filter(e => e.from === it.node || e.to === it.node).length;
+        return ['rimuovi concetto', `${B(it.node)}` + (k ? ` <span class="rel">(e ${k} relazion${k === 1 ? 'e' : 'i'})</span>` : '')];
+      }
+    }
+    return ['', ''];
+  }
+  function syncThinking() {
+    const on = thinking();
+    document.body.classList.toggle('thinking', on);
+    document.body.classList.toggle('ai-open', aiEl.classList.contains('open'));
+    aiEl.classList.toggle('busy', on);
+    if (on) $('#tb-msg').textContent = aiBusy.status || (aiCfg.model || FALLBACK_MODEL) + ' sta ragionando…';
+  }
+  $('#tb-stop').onclick = () => { if (aiBusy) aiBusy.ctrl.abort(); };
+  $('#tb-open').onclick = () => toggleAI(true);
+  function renderAI() {
+    syncThinking();
+    if (!aiEl.classList.contains('open')) return;
+    const s = aiOf(mapId);
+    const needKey = !aiCfg.key;
+    const setup = $('#aisetup');
+    if ((needKey || aiSettings) && setup.hidden) fillSettings();
+    setup.hidden = !(needKey || aiSettings);
+    $('#aikeydel').hidden = needKey;
+    $('#aiask').hidden = needKey;
+    $('#b-aisettings').classList.toggle('on', aiSettings && !needKey);
+    const busy = aiBusy && aiBusy.mid === mapId && aiBusy.kind === 'explode';
+    const briefBusy = aiBusy && aiBusy.mid === mapId && aiBusy.kind === 'brief';
+    $('#aigo').innerHTML = busy ? '<span class="spin"></span>annulla' : '✦ esplodi';
+    $('#aigo').disabled = briefBusy;
+    renderBrief(needKey, busy, briefBusy);
+    updateAIScope();
+    const st = $('#aistatus');
+    st.classList.toggle('err', !!s.error && !busy);
+    st.textContent = busy ? (aiBusy.status || `${aiCfg.model || FALLBACK_MODEL} sta leggendo la mappa…`) : s.error ? '⚠ ' + s.error : s.note;
+    const pending = s.items.filter(i => i.status === 'pending');
+    const applied = s.items.filter(i => i.status === 'applied').length;
+    const rejected = s.items.filter(i => i.status === 'rejected').length;
+    if (!busy && !s.error && (applied || rejected)) st.textContent = (s.note ? s.note + '\n' : '') + `applicati ${applied} · scartati ${rejected}`;
+    st.style.whiteSpace = 'pre-line';
+    $('#aicount').textContent = pending.length || '';
+    aiList.textContent = '';
+    for (const it of pending) {
+      const c = checkItem(s, it);
+      const [tag, html] = describe(s, it);
+      const li = document.createElement('li');
+      li.className = 'sug' + (c.stale ? ' stale' : '');
+      li.dataset.sug = it.id;
+      li.innerHTML = `<div class="tag">${tag}</div><div class="main">${html}</div><div class="why"></div>` +
+        (c.stale ? `<div class="dep"></div>` : c.wait ? `<div class="dep"></div>` : '') +
+        `<div class="acts">${c.stale ? '' : '<button class="tbtn primary" data-act="ok">✓ approva</button>'}<button class="tbtn" data-act="no">${c.stale ? 'rimuovi' : '✕ scarta'}</button></div>`;
+      li.querySelector('.why').textContent = it.reason;
+      const dep = li.querySelector('.dep');
+      if (dep) dep.textContent = c.stale ? 'non più applicabile: ' + c.stale : 'aggiunge anche: ' + c.wait.map(w => '«' + shortText(w.text) + '»').join(', ');
+      aiList.appendChild(li);
+    }
+    $('#aifoot').hidden = pending.length < 2;
+  }
+  function renderBrief(needKey, busy, briefBusy) {
+    const box = $('#aibrief'), ta = $('#aibrieftext'), note = $('#aibriefnote');
+    box.hidden = needKey;
+    if (needKey) return;
+    box.classList.toggle('closed', !!aiCfg.briefClosed);
+    if (document.activeElement !== ta) ta.value = brief ? brief.text : '';
+    ta.readOnly = briefBusy;
+    const gen = $('#aibriefgen');
+    gen.innerHTML = briefBusy ? '<span class="spin"></span>annulla' : '↻ rigenera';
+    gen.disabled = busy || (!briefBusy && !doc.nodes.length);
+    const stale = !!brief && brief.n != null && Math.abs(doc.nodes.length - brief.n) >= Math.max(5, brief.n * 0.5);
+    box.classList.toggle('stale', stale && !briefBusy);
+    let t;
+    if (briefBusy) t = aiBusy.status || 'Gemini sta rileggendo la mappa…';
+    else if (busy && !brief) t = 'la descrizione verrà scritta insieme ai suggerimenti…';
+    else if (!brief) t = 'non ancora scritta';
+    else {
+      const when = new Date(brief.ts).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+      t = (brief.src === 'user' ? 'modificata da te' : brief.src === 'file' ? 'importata dal file' : 'scritta da ' + brief.src) + ' · ' + when +
+        ' · inviata a Gemini in ogni richiesta' + (stale ? '\nla mappa è cambiata molto da allora: valuta ↻ rigenera' : '');
+    }
+    note.textContent = t;
+    note.style.whiteSpace = 'pre-line';
+    if (briefUndo && briefUndo.mid === mapId && !briefBusy) {
+      const u = document.createElement('button');
+      u.className = 'lnk'; u.id = 'aibriefundo'; u.textContent = 'ripristina la precedente';
+      note.append(' · ', u);
+    }
+  }
+  function setBrief(text, src) {
+    text = cleanBrief(text);
+    brief = text ? { text, src, ts: Date.now(), n: doc.nodes.length } : null;
+    save();
+  }
+  $('#aibrieftext').addEventListener('input', e => {
+    if (e.target.readOnly) return;
+    // una modifica a mano conserva il conteggio dei concetti della versione da cui parte
+    const n = brief ? brief.n : doc.nodes.length;
+    const text = e.target.value;
+    brief = text.trim() ? { text, src: 'user', ts: Date.now(), n } : null;
+    briefUndo = null;
+    save();
+  });
+  $('#aibrieftext').addEventListener('blur', e => {
+    if (brief && brief.src === 'user') { brief.text = cleanBrief(brief.text); if (!brief.text) brief = null; save(); }
+    renderAI();
+  });
+  $('#aibrieftext').addEventListener('keydown', e => { if (e.key === 'Escape') e.target.blur(); });
+  $('#aibrieftog').onclick = () => { aiCfg.briefClosed = !aiCfg.briefClosed; saveAiCfg(); renderAI(); };
+  $('#aibriefgen').onclick = () => regenBrief();
+  $('#aibriefnote').addEventListener('click', e => {
+    if (!e.target.closest('#aibriefundo') || !briefUndo || briefUndo.mid !== mapId) return;
+    brief = briefUndo.brief; briefUndo = null; save(); renderAI();
+    toast('descrizione precedente ripristinata');
+  });
+  aiList.addEventListener('click', e => {
+    const li = e.target.closest('li[data-sug]'); if (!li) return;
+    const s = aiOf(mapId);
+    const it = s.items.find(i => i.id === li.dataset.sug); if (!it) return;
+    const act = e.target.closest('[data-act]');
+    if (act) { act.dataset.act === 'ok' ? approve([it]) : reject([it]); return; }
+    showGhost(it, true);
+  });
+  aiList.addEventListener('mouseover', e => {
+    const li = e.target.closest('li[data-sug]');
+    if (!li || li.dataset.sug === ghostFor) return;
+    const it = aiOf(mapId).items.find(i => i.id === li.dataset.sug);
+    if (it) showGhost(it, false);
+  });
+  aiList.addEventListener('mouseleave', clearGhost);
+  $('#aiall').onclick = () => approve(aiOf(mapId).items.filter(i => i.status === 'pending'));
+  $('#ainone').onclick = () => reject(aiOf(mapId).items.filter(i => i.status === 'pending'));
+  $('#b-ai').onclick = () => toggleAI();
+  $('#b-aiclose').onclick = () => toggleAI(false);
+  $('#b-aisettings').onclick = () => { if (!aiCfg.key) return; aiSettings = !aiSettings; renderAI(); };
+  $('#aigo').onclick = explode;
+  $('#aiprompt').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); explode(); } });
+
+  // --- anteprima tratteggiata sulla mappa ---
+  const ghostsEl = $('#ghosts'), ghostLayer = $('#ghost-layer');
+  let ghostFor = null;
+  function clearGhost() {
+    ghostFor = null;
+    ghostsEl.textContent = ''; ghostLayer.textContent = '';
+    document.querySelectorAll('.hint').forEach(el => el.classList.remove('hint'));
+  }
+  function ghostEdge(a, b, label) {
+    const g = edgeGeom(a, b);
+    if (!g.ok) return;
+    const line = document.createElementNS(SVGNS, 'line');
+    line.setAttribute('x1', g.p1.x); line.setAttribute('y1', g.p1.y);
+    line.setAttribute('x2', g.base.x); line.setAttribute('y2', g.base.y);
+    line.setAttribute('class', 'ghost-line');
+    const head = document.createElementNS(SVGNS, 'polygon');
+    head.setAttribute('points', g.head.map(p => p.x + ',' + p.y).join(' '));
+    head.setAttribute('class', 'ghost-head');
+    ghostLayer.append(line, head);
+    if (label) {
+      const l = document.createElement('div');
+      l.className = 'edge-label ghost'; l.textContent = label;
+      l.style.left = g.mid.x + 'px'; l.style.top = g.mid.y + 'px';
+      ghostsEl.appendChild(l);
+    }
+  }
+  function showGhost(it, focus) {
+    clearGhost();
+    ghostFor = it.id;
+    const s = aiOf(mapId);
+    const R = x => resolveRef(s, x);
+    const hint = ids => ids.forEach(id => id && nodeEls.get(id)?.classList.add('hint'));
+    const hintEdge = id => edgeLayer.querySelector(`g[data-edge="${id}"]`)?.classList.add('hint');
+    const pts = [];
+    const ghostNode = (text, pos) => {
+      const el = document.createElement('div');
+      el.className = 'node ghost';
+      el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
+      el.textContent = text;
+      ghostsEl.appendChild(el);
+      pts.push(pos);
+      return { x: pos.x, y: pos.y, w: el.offsetWidth, h: el.offsetHeight };
+    };
+    if (it.kind === 'add_concept') {
+      const pid = R(it.parent);
+      const b = ghostNode(it.text, placeFor(pid, it.text, it.label));
+      if (pid) { hint([pid]); ghostEdge(boxOf(pid), b, it.label); pts.push(getNode(pid)); }
+    } else if (it.kind === 'add_link') {
+      const a = R(it.from), b = R(it.to);
+      hint([a, b]);
+      if (a && b) ghostEdge(boxOf(a), boxOf(b), it.label);
+      [a, b].forEach(id => id && pts.push(getNode(id)));
+    } else if (it.kind === 'edit_concept' || it.kind === 'remove_concept') {
+      hint([it.node]); if (getNode(it.node)) pts.push(getNode(it.node));
+    } else {
+      const e = getEdge(it.edge);
+      if (e) { hint([e.from, e.to]); hintEdge(e.id); pts.push(getNode(e.from), getNode(e.to)); }
+    }
+    if (focus) focusOn(pts.filter(Boolean));
+  }
+  // porta in vista i punti indicati se sono fuori schermo (evitando il pannello a destra)
+  function focusOn(pts) {
+    if (!pts.length) return;
+    const right = innerWidth - (aiEl.classList.contains('open') ? aiEl.offsetWidth + 32 : 0);
+    const inView = p => {
+      const s = p.id ? sizeOf(p) : { w: 0, h: 0 };
+      const x = view.x + p.x * view.k, y = view.y + p.y * view.k, hw = s.w * view.k / 2, hh = s.h * view.k / 2;
+      return x - hw > 20 && x + hw < right - 20 && y - hh > 70 && y + hh < innerHeight - 70;
+    };
+    if (pts.every(inView)) return;
+    const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+    view.x = right / 2 - cx * view.k; view.y = innerHeight / 2 - cy * view.k;
+    applyView(); save();
+  }
+
+  // --- impostazioni: chiave e modello ---
+  function fillSettings() {
+    $('#aikey').value = aiCfg.key || '';
+    $('#aikeymsg').textContent = '';
+    const selEl = $('#aimodel');
+    const models = aiCfg.models && aiCfg.models.length ? aiCfg.models : [{ id: aiCfg.model || FALLBACK_MODEL, label: aiCfg.model || FALLBACK_MODEL }];
+    selEl.innerHTML = models.map(m => `<option value="${esc(m.id)}">${esc(m.label)}${m.label !== m.id ? ' — ' + esc(m.id) : ''}</option>`).join('');
+    selEl.value = aiCfg.model || models[0].id;
+  }
+  async function listModels(key) {
+    const res = await fetch(`${GEMINI}/models?pageSize=1000`, { headers: { 'x-goog-api-key': key } });
+    const j = await res.json().catch(() => null);
+    if (!res.ok) throw Object.assign(new Error(apiError(res.status, j)), { status: res.status });
+    return ((j && j.models) || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/i.test(m.name) &&
+        !/(embed|tts|image|live|audio|vision|aqa|robotics|computer|native)/i.test(m.name))
+      .map(m => ({ id: m.name.replace(/^models\//, ''), label: m.displayName || m.name.replace(/^models\//, '') }));
+  }
+  // preferisce il "flash" stabile più recente: veloce, economico e adatto a questo compito
+  function pickModel(models) {
+    const score = m => {
+      const v = parseFloat((m.id.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+      return v * 10 + (/flash/.test(m.id) ? 3 : /pro/.test(m.id) ? 1 : 0) - (/lite/.test(m.id) ? 2 : 0) -
+        (/(preview|exp|latest|\d{3,})/.test(m.id) ? 5 : 0);
+    };
+    return models.slice().sort((a, b) => score(b) - score(a))[0];
+  }
+  $('#aikeysave').onclick = async () => {
+    const key = $('#aikey').value.trim();
+    const msg = $('#aikeymsg');
+    if (!key) { msg.textContent = 'inserisci la chiave'; return; }
+    msg.textContent = 'verifico la chiave…';
+    try {
+      const models = await listModels(key);
+      if (!models.length) throw new Error('nessun modello Gemini disponibile per questa chiave');
+      const keepModel = key === aiCfg.key && models.some(m => m.id === $('#aimodel').value) ? $('#aimodel').value : null;
+      aiCfg = { key, models, model: keepModel || pickModel(models).id };
+    } catch (e) {
+      if (e.status) { msg.textContent = e.message; return; }
+      // rete non raggiungibile: salvo comunque, il modello resta quello scelto
+      aiCfg = { ...aiCfg, key, model: $('#aimodel').value || FALLBACK_MODEL };
+    }
+    saveAiCfg();
+    aiSettings = false;
+    $('#aisetup').hidden = true;
+    renderAI();
+    $('#aiprompt').focus();
+    toast('Gemini pronto · ' + aiCfg.model);
+  };
+  $('#aikeydel').onclick = () => { aiCfg = {}; saveAiCfg(); aiSettings = true; $('#aisetup').hidden = true; renderAI(); toast('chiave rimossa'); };
+  $('#aimodel').onchange = e => { if (aiCfg.key) { aiCfg.model = e.target.value; saveAiCfg(); } };
+  $('#aikey').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#aikeysave').click(); } });
+
+  // --- richiesta a Gemini ---
+  function apiError(status, j) {
+    const m = (j && j.error && j.error.message) || '';
+    if (status === 400 && /api key/i.test(m)) return 'chiave API non valida';
+    if (status === 401 || status === 403) return 'la chiave non ha accesso all’API Gemini';
+    if (status === 404) return 'modello non disponibile: scegline un altro nelle impostazioni';
+    if (status === 429) return 'limite di richieste raggiunto: riprova tra poco';
+    if (status === 503) return 'Gemini è sovraccarico';
+    if (status === 504) return 'Gemini ha impiegato troppo tempo a rispondere';
+    if (status >= 500) return 'errore interno di Gemini';
+    return m || 'errore ' + status;
+  }
+  class GeminiError extends Error {
+    constructor(status, j, model) {
+      super(apiError(status, j));
+      this.status = status; this.model = model;
+      this.detail = String((j && j.error && j.error.message) || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+    }
+  }
+  // sovraccarico, errori interni e timeout spesso passano riprovando; la quota (429) vale per modello
+  const RETRY = new Set([500, 502, 503, 504]);
+  function mapData() {
+    const toC = new Map(), cmap = new Map(), emap = new Map();
+    doc.nodes.forEach((n, i) => { toC.set(n.id, 'c' + (i + 1)); cmap.set('c' + (i + 1), n.id); });
+    const rel = [];
+    doc.edges.forEach((e, i) => {
+      if (!toC.has(e.from) || !toC.has(e.to)) return;
+      const r = 'r' + (i + 1);
+      emap.set(r, e.id);
+      rel.push({ id: r, da: toC.get(e.from), a: toC.get(e.to), etichetta: e.label || '' });
+    });
+    const data = {
+      titolo: titleOf(index.get(mapId)),
+      concetti: doc.nodes.map(n => ({ id: toC.get(n.id), testo: n.text || '', ...(n.img ? { ha_immagine: true } : {}) })),
+      relazioni: rel,
+    };
+    return { data, toC, cmap, emap };
+  }
+  function buildPrompt(extra) {
+    const { data, toC, cmap, emap } = mapData();
+    const focus = [...sel.nodes].map(id => toC.get(id)).filter(Boolean);
+    let text = !doc.nodes.length
+      ? `La mappa è vuota: creala da zero sull'argomento indicato dall'utente, con un concetto principale (senza parent) e i concetti collegati.\n`
+      : focus.length
+        ? `Concentrati sui concetti ${focus.join(', ')}: esplodili in sotto-concetti, collegali al resto della mappa e migliorane le relazioni.\n`
+        : `Analizza tutta la mappa e proponi come estenderla e migliorarla.\n`;
+    if (extra) text += `Indicazioni dell'utente: ${extra}\n`;
+    const needBrief = !brief;
+    if (brief) text += `\nDescrizione della mappa (la comprensione generale già concordata con l'utente, che può averla corretta o scritta di persona: ` +
+      `usala come contesto e, dove è in conflitto con la tua lettura, ha la precedenza):\n«${brief.text}»\n`;
+    else text += `\nNon esiste ancora una descrizione della mappa: oltre ai suggerimenti, compila understanding con ${BRIEF_SPEC}` +
+      (doc.nodes.length ? '' : ' Poiché la mappa è vuota, descrivi la mappa che stai impostando.') + '\n';
+    text += `\nMappa:\n${JSON.stringify(data)}`;
+    return { cmap, emap, needBrief, task: { text, system: AI_SYSTEM, schema: aiSchema(needBrief), hint: (needBrief ? '{"understanding": "…", ' : '{') + SCHEMA_HINT.slice(1) } };
+  }
+  function briefTask() {
+    const { data } = mapData();
+    let text = '';
+    if (brief) text += `Descrizione precedente, da aggiornare alla mappa attuale: conserva ciò che resta valido, soprattutto le indicazioni su scopo, pubblico e livello.\n«${brief.text}»\n\n`;
+    text += `Mappa:\n${JSON.stringify(data)}`;
+    return { text, system: BRIEF_SYSTEM, schema: BRIEF_SCHEMA, hint: '{"understanding": "…"}' };
+  }
+  const SCHEMA_HINT = '{"summary": "…", "suggestions": [{"kind": "add_concept | add_link | edit_concept | edit_link | remove_link | remove_concept", ' +
+    '"ref": "n1", "text": "…", "parent": "c1", "label": "…", "from": "c1", "to": "n1", "node": "c2", "edge": "r1", "reason": "…"}]} ' +
+    '(includi in ogni suggerimento solo i campi pertinenti al suo kind)';
+  async function requestOnce(model, task, signal, schema) {
+    const gen = { responseMimeType: 'application/json', temperature: 0.7 };
+    if (schema) gen.responseSchema = task.schema;
+    const res = await fetch(`${GEMINI}/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', signal,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': aiCfg.key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: schema ? task.system : task.system + '\n\nRispondi solo con un oggetto JSON di questa forma: ' + task.hint }] },
+        contents: [{ role: 'user', parts: [{ text: task.text }] }],
+        generationConfig: gen,
+      }),
+    });
+    const j = await res.json().catch(() => null);
+    if (!res.ok) {
+      console.warn('[esplodi concetti] Gemini', model, res.status, j);
+      throw new GeminiError(res.status, j, model);
+    }
+    const cand = j && j.candidates && j.candidates[0];
+    if (!cand) throw new Error(j && j.promptFeedback && j.promptFeedback.blockReason ? 'richiesta bloccata da Gemini (' + j.promptFeedback.blockReason + ')' : 'nessuna risposta da Gemini');
+    const out = ((cand.content && cand.content.parts) || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
+    if (!out) throw new Error(cand.finishReason === 'MAX_TOKENS' ? 'risposta troppo lunga, riprova' : 'risposta vuota (' + (cand.finishReason || '?') + ')');
+    try { return JSON.parse(out); }
+    catch (_) { const m = out.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); throw new Error('risposta non leggibile, riprova'); }
+  }
+  function alternativeModel(primary) {
+    const others = (aiCfg.models || []).filter(m => m.id !== primary);
+    if (others.length) return pickModel(others).id;
+    return primary !== FALLBACK_MODEL ? FALLBACK_MODEL : null;
+  }
+  const sleep = (ms, signal) => new Promise((res, rej) => {
+    const t = setTimeout(res, ms);
+    if (signal) signal.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('annullata', 'AbortError')); }, { once: true });
+  });
+  // tentativi: modello scelto (×2), modello scelto senza schema, poi un modello alternativo
+  async function callGemini(task, signal, onStatus, reading = 'sta leggendo la mappa…') {
+    const primary = aiCfg.model || FALLBACK_MODEL;
+    const alt = alternativeModel(primary);
+    const plan = [
+      { model: primary, schema: true },
+      { model: primary, schema: true, wait: 2000 },
+      { model: primary, schema: false, wait: 3000 },
+    ];
+    if (alt) plan.push({ model: alt, schema: true, wait: 1000 }, { model: alt, schema: false, wait: 2000 });
+    let last = null;
+    const tried = [];
+    for (const step of plan) {
+      if (last && last.status === 429 && step.model === primary) continue;   // quota esaurita: inutile insistere sullo stesso modello
+      if (last) {
+        onStatus(`${last.model}: ${last.message} (${last.status}) — riprovo${step.model !== primary ? ' con ' + step.model : ''}…`);
+        await sleep(step.wait, signal);
+      } else onStatus(`${step.model} ${reading}`);
+      try {
+        return { data: await requestOnce(step.model, task, signal, step.schema), model: step.model };
+      } catch (e) {
+        if (e instanceof GeminiError) tried.push(e);
+        if (!(e instanceof GeminiError) || !(RETRY.has(e.status) || e.status === 429)) { if (e instanceof GeminiError) e.tried = tried; throw e; }
+        last = e;
+      }
+    }
+    last.tried = tried;
+    throw last;
+  }
+  // traduce e valida i suggerimenti: id inventati, duplicati e modifiche inutili vengono scartati
+  function parseSuggestions(data, cmap, emap) {
+    const clean = (x, max = 120) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, max);
+    const raw = Array.isArray(data && data.suggestions) ? data.suggestions.slice(0, 40) : [];
+    const existing = new Set(doc.nodes.map(n => (n.text || '').trim().toLowerCase()));
+    const refs = new Set(), seenText = new Set();
+    for (const r of raw) {
+      if (!r || r.kind !== 'add_concept') continue;
+      const t = clean(r.text, 80), key = t.toLowerCase();
+      if (!t || existing.has(key) || seenText.has(key)) { r._skip = true; continue; }
+      seenText.add(key);
+      let ref = clean(r.ref, 20) || 'n' + (refs.size + 1);
+      while (refs.has(ref) || cmap.has(ref)) ref += '_';
+      r._ref = ref; refs.add(ref);
+    }
+    const N = x => { x = clean(x, 20); return cmap.has(x) ? cmap.get(x) : refs.has(x) ? '@' + x : null; };
+    const out = [], seenLink = new Set();
+    for (const r of raw) {
+      if (!r || !SUG_KINDS.includes(r.kind) || r._skip) continue;
+      const it = { id: uid(), kind: r.kind, reason: clean(r.reason, 300), status: 'pending' };
+      if (r.kind === 'add_concept') {
+        Object.assign(it, { ref: r._ref, text: clean(r.text, 80), parent: N(r.parent), label: clean(r.label, 60) });
+        if (it.parent === '@' + it.ref) it.parent = null;
+      } else if (r.kind === 'add_link') {
+        Object.assign(it, { from: N(r.from), to: N(r.to), label: clean(r.label, 60) });
+        const k = it.from + '>' + it.to;
+        if (!it.from || !it.to || it.from === it.to || seenLink.has(k)) continue;
+        if (it.from[0] !== '@' && it.to[0] !== '@' && hasEdge(it.from, it.to)) continue;
+        seenLink.add(k);
+      } else if (r.kind === 'edit_concept') {
+        const id = cmap.get(clean(r.node, 20)), t = clean(r.text, 160);
+        if (!id || !t || t === (getNode(id).text || '').trim()) continue;
+        Object.assign(it, { node: id, text: t, old: getNode(id).text || '' });
+      } else if (r.kind === 'edit_link') {
+        const id = emap.get(clean(r.edge, 20)), l = clean(r.label, 60);
+        if (!id || l === (getEdge(id).label || '')) continue;
+        Object.assign(it, { edge: id, label: l });
+      } else {
+        const id = r.kind === 'remove_link' ? emap.get(clean(r.edge, 20)) : cmap.get(clean(r.node, 20));
+        if (!id) continue;
+        Object.assign(it, r.kind === 'remove_link' ? { edge: id } : { node: id });
+      }
+      out.push(it);
+    }
+    return out;
+  }
+  async function explode() {
+    if (aiBusy) { if (aiBusy.kind === 'explode') aiBusy.ctrl.abort(); return; }
+    if (!aiCfg.key) { aiSettings = true; renderAI(); return; }
+    if (editing) finishEdit(true);
+    const extra = $('#aiprompt').value.trim();
+    const mid = mapId, s = aiOf(mid);
+    if (!doc.nodes.length && !extra) {
+      s.error = 'la mappa è vuota: scrivi l’argomento nelle indicazioni';
+      renderAI(); $('#aiprompt').focus(); return;
+    }
+    const { task, cmap, emap, needBrief } = buildPrompt(extra);
+    aiBusy = { ctrl: new AbortController(), mid, kind: 'explode' };
+    s.error = '';
+    clearGhost(); renderAI();
+    try {
+      const { data, model } = await callGemini(task, aiBusy.ctrl.signal, msg => { if (aiBusy) { aiBusy.status = msg; renderAI(); } });
+      if (mapId !== mid) { s.error = 'richiesta interrotta: nel frattempo hai cambiato mappa'; return; }
+      // la prima descrizione arriva insieme ai suggerimenti (se nel frattempo non l'hai scritta tu)
+      if (needBrief && !brief && data && data.understanding) {
+        setBrief(data.understanding, model);
+        if (aiCfg.briefClosed) { aiCfg.briefClosed = false; saveAiCfg(); }
+      }
+      const items = parseSuggestions(data, cmap, emap);
+      s.items = items; s.refs = new Map(); s.versioned = false;
+      s.note = String((data && data.summary) || '').trim().slice(0, 400);
+      const asked = aiCfg.model || FALLBACK_MODEL;
+      if (model !== asked) s.note = `risposto da ${model} (${asked} non era disponibile)` + (s.note ? '\n' + s.note : '');
+      if (!items.length) s.error = 'nessun suggerimento applicabile: prova con altre indicazioni';
+    } catch (e) {
+      s.error = e.name === 'AbortError' ? 'richiesta annullata'
+        : e instanceof TypeError ? 'impossibile contattare Gemini: controlla la connessione'
+        : e instanceof GeminiError ? geminiErrorText(e)
+        : e.message;
+    } finally {
+      aiBusy = null;
+      renderAI();
+    }
+  }
+
+  // riepilogo leggibile dei tentativi: quale modello, quale errore, quante volte
+  function geminiErrorText(e) {
+    const asked = aiCfg.model || FALLBACK_MODEL;
+    const groups = [];
+    for (const t of e.tried && e.tried.length ? e.tried : [e]) {
+      const g = groups.find(x => x.model === t.model && x.status === t.status);
+      if (g) g.n++; else groups.push({ model: t.model, status: t.status, msg: t.message, n: 1 });
+    }
+    const lines = groups.map(g => `${g.model}${g.model === asked ? ' (scelto)' : ' (alternativo)'}: ${g.msg} · HTTP ${g.status}${g.n > 1 ? ' · ' + g.n + ' tentativi' : ''}`);
+    const many = groups.some(g => g.model !== asked);
+    const head = many ? 'nessun modello ha risposto' : e.message;
+    return [head, ...lines].join('\n') + (e.detail ? '\nGoogle: ' + e.detail : '') +
+      (RETRY.has(e.status) || e.status === 429 ? '\nho già riprovato più volte: aspetta un minuto o scegli un altro modello (⚙)' : '');
+  }
+  async function regenBrief() {
+    if (aiBusy) { if (aiBusy.kind === 'brief' && aiBusy.mid === mapId) aiBusy.ctrl.abort(); return; }
+    if (!aiCfg.key || !doc.nodes.length) return;
+    if (editing) finishEdit(true);
+    const mid = mapId, s = aiOf(mid), prev = brief;
+    const task = briefTask();
+    aiBusy = { ctrl: new AbortController(), mid, kind: 'brief' };
+    if (aiCfg.briefClosed) { aiCfg.briefClosed = false; saveAiCfg(); }
+    s.error = '';
+    renderAI();
+    try {
+      const { data, model } = await callGemini(task, aiBusy.ctrl.signal, msg => { if (aiBusy) { aiBusy.status = msg; renderAI(); } }, 'sta rileggendo la mappa…');
+      if (mapId !== mid) return;
+      const text = cleanBrief(data && data.understanding);
+      if (!text) throw new Error('Gemini non ha restituito una descrizione, riprova');
+      briefUndo = prev ? { mid, brief: prev } : null;
+      setBrief(text, model);
+      toast('descrizione aggiornata');
+    } catch (e) {
+      if (mapId === mid) s.error = e.name === 'AbortError' ? 'rigenerazione annullata'
+        : e instanceof TypeError ? 'impossibile contattare Gemini: controlla la connessione'
+        : e instanceof GeminiError ? geminiErrorText(e) : e.message;
+    } finally {
+      aiBusy = null;
+      renderAI();
+    }
+  }
+
+  // ---------- cronologia ----------
+  const histEl = $('#history'), histList = $('#histlist');
+  function toggleHistory(open = !histEl.classList.contains('open')) {
+    if (!open && previewing) exitPreview();
+    if (open && thinking()) return lockedToast();
+    if (open) { toggleAI(false); toggleShare(false); }
+    histEl.classList.toggle('open', open);
+    $('#b-history').classList.toggle('on', open);
+    if (open) renderHistory();
+  }
+  function renderHistory() {
+    if (!histEl.classList.contains('open')) return;
+    if (histList.querySelector('input.rename')) return;
+    const live = liveDoc();
+    $('#histcount').textContent = versions.length;
+    histList.textContent = '';
+    const cur = document.createElement('li');
+    cur.className = 'live' + (previewing ? '' : ' sel');
+    cur.dataset.v = 'live';
+    const pending = JSON.stringify(live) !== versionJSON;
+    cur.innerHTML = '<div class="info"><div class="mname">versione corrente</div><div class="mmeta"></div></div>';
+    cur.querySelector('.mmeta').textContent = counts(live.nodes.length, live.edges.length) +
+      (pending && versions.length ? ' · modifiche successive all’ultima versione' : '');
+    histList.appendChild(cur);
+    let day = '';
+    for (const v of versions) {
+      const d = fmtDay(v.ts);
+      if (d !== day) {
+        day = d;
+        const h = document.createElement('li');
+        h.className = 'day'; h.textContent = d;
+        histList.appendChild(h);
+      }
+      const li = document.createElement('li');
+      li.dataset.v = v.id;
+      if (!v.auto) li.classList.add('named');
+      if (previewing && previewing.v === v) li.classList.add('sel');
+      li.innerHTML = `<div class="info"><div class="mname"></div><div class="mmeta"></div></div>
+        <div class="act"><button class="btn" data-act="rename" title="${v.auto ? 'dai un nome (non verrà eliminata in automatico)' : 'rinomina'}">${ICON_EDIT}</button><button class="btn" data-act="del" title="elimina versione">${ICON_DEL}</button></div>`;
+      li.querySelector('.mname').textContent = versionTitle(v);
+      li.querySelector('.mmeta').textContent = fmtTime(v.ts) + ' · ' + counts(v.count, v.edges);
+      li.title = fmtFull(v.ts);
+      histList.appendChild(li);
+    }
+    if (!versions.length) {
+      const li = document.createElement('li');
+      li.className = 'none';
+      li.textContent = 'nessuna versione: verranno create mentre lavori';
+      histList.appendChild(li);
+    }
+  }
+  const counts = (n, e) => `${n} concett${n === 1 ? 'o' : 'i'} · ${e} relazion${e === 1 ? 'e' : 'i'}`;
+  function renderPreviewBar() {
+    if (!previewing) return;
+    const v = previewing.v;
+    $('#pv-title').textContent = 'anteprima · ' + versionTitle(v) + ' · ' + fmtFull(v.ts);
+    const d = diffDocs(previewing.live, v.doc);
+    const parts = [];
+    if (d.more) parts.push(`${d.more} concett${d.more === 1 ? 'o' : 'i'} in più`);
+    if (d.less) parts.push(`${d.less} in meno`);
+    if (d.changed) parts.push(`${d.changed} modificat${d.changed === 1 ? 'o' : 'i'}`);
+    if (d.rel) parts.push(`${d.rel} relazion${d.rel === 1 ? 'e diversa' : 'i diverse'}`);
+    $('#pv-diff').textContent = parts.length ? 'rispetto a ora: ' + parts.join(' · ') : 'uguale alla versione corrente (salvo posizioni)';
+  }
+  histList.addEventListener('click', e => {
+    const li = e.target.closest('li[data-v]'); if (!li) return;
+    if (li.dataset.v === 'live') { exitPreview(); return; }
+    const v = versions.find(x => x.id === li.dataset.v); if (!v) return;
+    const act = e.target.closest('[data-act]');
+    if (act && act.dataset.act === 'rename') {
+      inlineEdit(li.querySelector('.mname'), v.name || '', 'nome della versione', val => renameVersion(v, val), renderHistory);
+      return;
+    }
+    if (act && act.dataset.act === 'del') {
+      if (!act.classList.contains('confirm')) {
+        act.classList.add('confirm'); act.textContent = 'elimina?';
+        setTimeout(() => { if (act.isConnected) { act.classList.remove('confirm'); act.innerHTML = ICON_DEL; } }, 3000);
+        return;
+      }
+      deleteVersion(v);
+      return;
+    }
+    enterPreview(v);
+  });
+  $('#histsave').addEventListener('submit', e => {
+    e.preventDefault();
+    const inp = $('#histname');
+    saveNamedVersion(inp.value).then(() => { inp.value = ''; inp.blur(); });
+  });
+  $('#histname').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') e.target.blur(); });
+  $('#b-history').onclick = () => toggleHistory();
+  $('#b-histclose').onclick = () => toggleHistory(false);
+  $('#pv-exit').onclick = () => exitPreview();
+  $('#pv-restore').onclick = () => { if (previewing) restoreVersion(previewing.v); };
+
+  // modifica in linea di un titolo (mappe e versioni)
+  function inlineEdit(el, value, placeholder, commit, cancel) {
+    const inp = document.createElement('input');
+    inp.className = 'rename'; inp.value = value; inp.placeholder = placeholder;
+    el.replaceWith(inp);
+    inp.focus(); inp.select();
+    let done = false;
+    const end = ok => {
+      if (done) return; done = true;
+      inp.remove();
+      ok ? commit(inp.value.trim()) : cancel();
+    };
+    inp.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); end(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); end(false); }
+    });
+    inp.addEventListener('blur', () => end(true));
+    inp.addEventListener('click', e => e.stopPropagation());
+  }
+
+  // ---------- immagini ----------
+  const IMG_EXT = /\.(png|jpe?g|gif|webp|avif|bmp|svg|ico)$/i;
+  const imageFiles = files => [...(files || [])].filter(f => (f.type || '').startsWith('image/') || IMG_EXT.test(f.name || ''));
+  function loadImg(blob) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(blob);
+      const im = new Image();
+      im.onload = () => res({ im, url });
+      im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+      im.src = url;
+    });
+  }
+  // le foto grandi vengono ridimensionate (lato max 1600px) per non riempire l'archivio
+  async function prepareImage(file) {
+    const { im, url } = await loadImg(file);
+    try {
+      const w = im.naturalWidth || 300, h = im.naturalHeight || 200;
+      const MAX = 1600;
+      if (Math.max(w, h) <= MAX && file.size <= 1.5e6) return { blob: file, w, h };
+      const s = Math.min(1, MAX / Math.max(w, h));
+      const cw = Math.max(1, Math.round(w * s)), ch = Math.max(1, Math.round(h * s));
+      const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(im, 0, 0, cw, ch);
+      let blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.85));
+      if (!blob || blob.type !== 'image/webp') {
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+        blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+      }
+      if (!blob) throw new Error('encode');
+      return { blob, w: cw, h: ch };
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function storeAsset(mid, blob, w, h) {
+    const id = uid();
+    await DB.put('assets', { id, mapId: mid, blob, w, h });
+    await Cloud.uploadAsset(mid, id, blob);    // mappa condivisa: prima il file, poi il concetto che lo usa
+    return id;
+  }
+  // targetId: concetto a cui assegnare la (prima) immagine; altrimenti nuovi concetti in `at`
+  async function addImages(files, at, targetId) {
+    const mid = mapId;
+    const ready = [];
+    for (const f of files) {
+      try {
+        const im = await prepareImage(f);
+        im.id = await storeAsset(mid, im.blob, im.w, im.h);
+        ready.push(im);
+      } catch (_) { toast('immagine non leggibile' + (f.name ? ': ' + f.name : '')); }
+    }
+    if (!ready.length || mid !== mapId) return;
+    if (previewing) return toast('esci dall\u2019anteprima per modificare la mappa');
+    if (thinking() || readOnly()) return lockedToast();
+    if (editing) finishEdit(true);
+    const touched = [];
+    at = at || centerWorld();
+    Store.transact(() => ready.forEach((im, i) => {
+      assets.set(im.id, { blob: im.blob, url: URL.createObjectURL(im.blob), w: im.w, h: im.h });
+      const ref = { id: im.id, w: im.w, h: im.h };
+      const target = i === 0 && targetId && getNode(targetId);
+      if (target) { setNode(target.id, { img: ref }); touched.push(target.id); return; }
+      const base = (targetId && getNode(targetId)) || at;
+      let x = base.x + i * 240, y = base.y;
+      while (doc.nodes.some(n => Math.abs(n.x - x) < 120 && Math.abs(n.y - y) < 60)) y += 70;
+      const n = { id: uid(), x: Math.round(x), y: Math.round(y), text: '', img: ref };
+      addNode(n); touched.push(n.id);
+    }));
+    clearSel(); touched.forEach(id => sel.nodes.add(id));
+  }
+  function removeImage(id) {
+    const n = getNode(id); if (!n || !n.img) return;
+    setNode(id, { img: null });
+    clearSel(); sel.nodes.add(id);
+  }
+  function blobToDataURL(blob) {
+    return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+  }
+  // incolla un'immagine (fuori dalla modifica del testo)
+  document.addEventListener('paste', ev => {
+    if (editing || (ev.target.closest && ev.target.closest('input, textarea'))) return;
+    const imgs = imageFiles((ev.clipboardData || {}).files);
+    if (!imgs.length) return;
+    ev.preventDefault();
+    if (previewing) return toast('esci dall\u2019anteprima per modificare la mappa');
+    if (thinking() || readOnly()) return lockedToast();
+    addImages(imgs, null, sel.nodes.size === 1 ? [...sel.nodes][0] : null);
+  });
+  $('#b-export').onclick = e => {
+    e.stopPropagation();
+    if (menu.classList.contains('open')) return closeMenu();
+    const r = $('#b-export').getBoundingClientRect();
+    menu.style.left = r.left + 'px'; menu.style.top = (r.bottom + 10) + 'px';
+    menu.classList.add('open'); $('#b-export').classList.add('on');
+  };
+  document.addEventListener('pointerdown', e => { if (!menu.contains(e.target) && !e.target.closest('#b-export')) closeMenu(); });
+  menu.querySelectorAll('button').forEach(b => b.onclick = () => {
+    closeMenu();
+    const t = b.dataset.export;
+    if (t === 'json') exportJSON();
+    else if (t === 'svg') exportSVG();
+    else exportPNG();
+  });
+
+  // ---------- import / export ----------
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const stamp = () => new Date().toISOString().slice(0, 10);
+  const fileBase = () => {
+    const m = index.get(mapId);
+    const s = (m && (m.name || m.first) || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    return 'mappa-' + (s ? s + '-' : '') + stamp();
+  };
+  async function exportJSON() {
+    const m = index.get(mapId);
+    const out = { app: 'mappa', version: 2, name: (m && m.name) || '', ...(brief ? { description: brief.text } : {}), nodes: doc.nodes, edges: doc.edges };
+    const used = usedAssets();
+    if (used.size) {
+      out.assets = {};
+      for (const id of used) {
+        const a = assets.get(id);
+        if (a) out.assets[id] = { w: a.w, h: a.h, data: await blobToDataURL(a.blob) };
+      }
+    }
+    download(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }), fileBase() + '.json');
+  }
+  // un file .json importato diventa una nuova mappa nell'elenco
+  async function importFile(f) {
+    let d;
+    try { d = JSON.parse(await f.text()); } catch (_) { return toast('file non valido: ' + f.name); }
+    const nd = { nodes: d && d.nodes, edges: d && d.edges };
+    if (!valid(nd)) return toast('file non valido: ' + f.name);
+    const mid = uid();
+    const remap = new Map();
+    for (const [aid, a] of Object.entries(d.assets || {})) {
+      try {
+        if (!a || typeof a.data !== 'string' || !a.data.startsWith('data:image/')) continue;
+        const blob = await (await fetch(a.data)).blob();
+        const w = +a.w || 200, h = +a.h || 150;
+        remap.set(aid, { id: await storeAsset(mid, blob, w, h), w, h });
+      } catch (_) {}
+    }
+    nd.nodes = nd.nodes.map(n => {
+      const o = { id: n.id, x: +n.x, y: +n.y, text: String(n.text || '') };
+      if (n.img && remap.has(n.img.id)) o.img = remap.get(n.img.id);
+      return o;
+    });
+    const ids = new Set(nd.nodes.map(n => n.id));
+    nd.edges = nd.edges.filter(e => ids.has(e.from) && ids.has(e.to)).map(e => ({ id: e.id, from: e.from, to: e.to, label: String(e.label || '') }));
+    const desc = typeof d.description === 'string' ? d.description.trim().slice(0, 4000) : '';
+    await createMap({ id: mid, name: String(d.name || f.name.replace(/\.json$/i, '')).slice(0, 120), doc: nd, brief: desc ? { text: desc, src: 'file', ts: Date.now(), n: nd.nodes.length } : null });
+    await openMap(mid);
+    fit();
+    toast('mappa importata: ' + f.name);
+  }
+
+  let dragDepth = 0, dropTarget = null;
+  function setDropTarget(id) {
+    if (id === dropTarget) return;
+    if (dropTarget) nodeEls.get(dropTarget)?.classList.remove('target');
+    if (id) nodeEls.get(id)?.classList.add('target');
+    dropTarget = id;
+  }
+  const nodeAt = (x, y) => { const el = document.elementFromPoint(x, y); const n = el && el.closest && el.closest('.node'); return n ? n.dataset.id : null; };
+  function endDrop() { dragDepth = 0; $('#drop').classList.remove('show'); setDropTarget(null); }
+  addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; $('#drop').classList.add('show'); });
+  addEventListener('dragleave', () => { if (--dragDepth <= 0) endDrop(); });
+  addEventListener('dragover', e => { e.preventDefault(); setDropTarget(nodeAt(e.clientX, e.clientY)); });
+  addEventListener('drop', async e => {
+    e.preventDefault();
+    endDrop();
+    if (editing) finishEdit(true);
+    const hasJSON = [...e.dataTransfer.files].some(f => /\.json$/i.test(f.name));
+    if (previewing && !hasJSON) return toast('esci dall\u2019anteprima per modificare la mappa');
+    if ((thinking() || readOnly()) && !hasJSON) return lockedToast();
+    const dt = e.dataTransfer;
+    const at = toWorld(e.clientX, e.clientY);
+    const target = nodeAt(e.clientX, e.clientY);
+    const files = [...dt.files];
+    if (files.length) {
+      const imgs = imageFiles(files);
+      const jsons = files.filter(f => /\.json$/i.test(f.name) || f.type === 'application/json');
+      if (imgs.length) await addImages(imgs, at, target);
+      for (const f of jsons) await importFile(f);
+      if (!imgs.length && !jsons.length) toast('formato non supportato: trascina foto o file .json');
+      return;
+    }
+    // immagine o link trascinati da un'altra pagina
+    const uri = (dt.getData('text/uri-list') || '').split(/\r?\n/).find(l => l && !l.startsWith('#'));
+    const html = dt.getData('text/html');
+    let src = null;
+    if (html) { const im = new DOMParser().parseFromString(html, 'text/html').querySelector('img[src]'); if (im) src = im.getAttribute('src'); }
+    if (!src && uri && /\.(png|jpe?g|gif|webp|avif|svg)(\?|#|$)/i.test(uri)) src = uri;
+    if (src) {
+      try {
+        const b = await (await fetch(src)).blob();
+        if (!b.type.startsWith('image/')) throw new Error();
+        await addImages([new File([b], 'immagine', { type: b.type })], at, target);
+        return;
+      } catch (_) {
+        if (!uri || uri === src) { toast('non riesco a scaricare l’immagine: salvala e trascina il file'); return; }
+      }
+    }
+    const text = (uri || dt.getData('text/plain') || '').trim();
+    if (!text) return;
+    const t = target && getNode(target);
+    if (t) setNode(t.id, { text: t.text ? t.text + '\n' + text : text });
+    else {
+      const p = freeSpot(at.x, at.y);
+      addNode({ id: uid(), x: Math.round(p.x), y: Math.round(p.y), text: text.slice(0, 2000) });
+    }
+  });
+
+  function wrap(text, cap) {
+    const out = [];
+    for (const para of String(text).split('\n')) {
+      let line = '';
+      for (let w of para.split(' ')) {
+        while (w.length > cap) {
+          if (line) { out.push(line); line = ''; }
+          out.push(w.slice(0, cap)); w = w.slice(cap);
+        }
+        if (!line) line = w;
+        else if ((line + ' ' + w).length <= cap) line += ' ' + w;
+        else { out.push(line); line = w; }
+      }
+      out.push(line);
+    }
+    return out;
+  }
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  async function buildSVG() {
+    if (!doc.nodes.length) return null;
+    const pics = new Map();
+    for (const id of usedAssets()) {
+      const a = assets.get(id);
+      if (a) try { pics.set(id, await blobToDataURL(a.blob)); } catch (_) {}
+    }
+    const cs = getComputedStyle(document.documentElement);
+    const bg = cs.getPropertyValue('--bg').trim(), fg = cs.getPropertyValue('--fg').trim();
+    const font = cs.getPropertyValue('--font').trim().replace(/"/g, "'");
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = `13px ${font}`; const cw = ctx.measureText('M').width;
+    ctx.font = `12px ${font}`; const cwl = ctx.measureText('M').width;
+
+    const boxes = new Map();
+    for (const n of doc.nodes) {
+      const b = boxOf(n.id);
+      const cap = Math.max(1, Math.floor((b.w - 27) / cw + 0.01));
+      const pic = n.img ? picSize(n.img) : null;
+      const lines = pic && !n.text ? [] : wrap(n.text || '', cap);
+      const gap = pic && lines.length ? 6 : 0;
+      b.h = Math.max(b.h, lines.length * 13 * 1.4 + (pic ? pic.h : 0) + gap + 19);
+      boxes.set(n.id, { ...b, lines, pic, gap, src: n.img && pics.get(n.img.id) });
+    }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const grow = (x, y, w, h) => { x0 = Math.min(x0, x - w / 2); x1 = Math.max(x1, x + w / 2); y0 = Math.min(y0, y - h / 2); y1 = Math.max(y1, y + h / 2); };
+    for (const b of boxes.values()) grow(b.x, b.y, b.w + 4, b.h + 4);
+
+    let edges = '', labels = '';
+    for (const e of doc.edges) {
+      const a = boxes.get(e.from), b = boxes.get(e.to);
+      if (!a || !b) continue;
+      const g = edgeGeom(a, b);
+      if (g.ok) {
+        edges += `<line x1="${g.p1.x}" y1="${g.p1.y}" x2="${g.base.x}" y2="${g.base.y}" stroke="${fg}" stroke-width="1.5"/>`;
+        edges += `<polygon points="${g.head.map(p => p.x + ',' + p.y).join(' ')}" fill="${fg}"/>`;
+      }
+      if (e.label) {
+        const lines = wrap(e.label, 24);
+        const w = Math.max(...lines.map(l => l.length)) * cwl + 12, h = lines.length * 12 * 1.4 + 2;
+        grow(g.mid.x, g.mid.y, w, h);
+        labels += `<rect x="${g.mid.x - w / 2}" y="${g.mid.y - h / 2}" width="${w}" height="${h}" fill="${bg}"/>`;
+        labels += `<text font-size="12" text-anchor="middle" dominant-baseline="central" fill="${fg}">` +
+          lines.map((l, i) => `<tspan x="${g.mid.x}" y="${g.mid.y - h / 2 + 1 + (i + 0.5) * 12 * 1.4}">${esc(l)}</tspan>`).join('') + `</text>`;
+      }
+    }
+    let nodes = '';
+    for (const b of boxes.values()) {
+      nodes += `<rect x="${b.x - b.w / 2 + 0.75}" y="${b.y - b.h / 2 + 0.75}" width="${b.w - 1.5}" height="${b.h - 1.5}" fill="${bg}" stroke="${fg}" stroke-width="1.5"/>`;
+      const textH = b.lines.length * 13 * 1.4;
+      let top = b.y - (textH + (b.pic ? b.pic.h + b.gap : 0)) / 2;
+      if (b.pic) {
+        const px = b.x - b.pic.w / 2;
+        nodes += b.src
+          ? `<image x="${px}" y="${top}" width="${b.pic.w}" height="${b.pic.h}" preserveAspectRatio="xMidYMid slice" xlink:href="${b.src}"/>`
+          : `<rect x="${px}" y="${top}" width="${b.pic.w}" height="${b.pic.h}" fill="${fg}" fill-opacity=".12"/>`;
+        top += b.pic.h + b.gap;
+      }
+      if (b.lines.length) nodes += `<text font-size="13" text-anchor="middle" dominant-baseline="central" fill="${fg}">` +
+        b.lines.map((l, i) => `<tspan x="${b.x}" y="${top + (i + 0.5) * 13 * 1.4}" xml:space="preserve">${esc(l)}</tspan>`).join('') + `</text>`;
+    }
+    const m = 40, W = Math.ceil(x1 - x0 + m * 2), H = Math.ceil(y1 - y0 + m * 2);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="${x0 - m} ${y0 - m} ${W} ${H}" font-family="${font}">` +
+      `<rect x="${x0 - m}" y="${y0 - m}" width="${W}" height="${H}" fill="${bg}"/>${edges}${labels}${nodes}</svg>`;
+    return { svg, W, H };
+  }
+  async function exportSVG() {
+    const r = await buildSVG(); if (!r) return toast('la mappa è vuota');
+    download(new Blob([r.svg], { type: 'image/svg+xml' }), fileBase() + '.svg');
+  }
+  async function exportPNG() {
+    const r = await buildSVG(); if (!r) return toast('la mappa è vuota');
+    const img = new Image();
+    img.onload = () => {
+      const s = 2, c = document.createElement('canvas');
+      c.width = r.W * s; c.height = r.H * s;
+      const ctx = c.getContext('2d'); ctx.scale(s, s); ctx.drawImage(img, 0, 0);
+      c.toBlob(b => b ? download(b, fileBase() + '.png') : toast('esportazione non riuscita'), 'image/png');
+    };
+    img.onerror = () => toast('esportazione non riuscita');
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(r.svg);
+  }
+
+  // ---------- init ----------
+  (async () => {
+    const meta = readMeta();
+    if (meta.dark) document.documentElement.classList.add('dark');
+    applyView();
+    render();
+    if (!(await DB.open())) toast('archivio del browser non disponibile: le mappe non verranno salvate');
+    try { for (const r of await DB.all('maps')) index.set(r.id, metaOf(r)); } catch (_) {}
+    // migrazione dalla versione a mappa singola (localStorage)
+    let migrated = null;
+    try {
+      const old = JSON.parse(localStorage.getItem(LEGACY) || 'null');
+      if (old) {
+        if (old.dark && !('dark' in meta)) document.documentElement.classList.add('dark');
+        if (valid(old.doc) && old.doc.nodes.length) migrated = await createMap({ doc: old.doc, view: old.view });
+        localStorage.removeItem(LEGACY);
+      }
+    } catch (_) {}
+    let cur = migrated || (meta.current && index.has(meta.current) ? meta.current : (sortedMaps()[0] || {}).id);
+    if (!cur) cur = await createMap();
+    // pulizia: mappe vuote e senza nome rimaste nell'elenco
+    for (const m of [...index.values()]) {
+      if (m.id !== cur && !m.count && !m.name && !m.cloud && !(await DB.byMap('versions', m.id)).length) await dropMap(m.id).catch(() => {});
+    }
+    await openMap(cur);
+    Cloud.init();
+  })();
+  addEventListener('resize', renderEdges);
+  addEventListener('beforeunload', () => { maybeVersion(60e3); flush(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { maybeVersion(60e3); flush(); } });
+})();
+</script>
+</body>
+</html>
