@@ -2,7 +2,14 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FluidNet">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>FluidNet</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Crect%20width=%2232%22%20height=%2232%22%20rx=%227%22/%3E%3Cg%20fill=%22%23000%22%20stroke=%22%23fff%22%20stroke-width=%221.7%22%3E%3Cpath%20d=%22M9%2010%2016%2018M23%208%2016%2018M16%2018%208.5%2024M16%2018%2024%2023.5M9%2010%2023%208M8.5%2024%2024%2023.5%22/%3E%3Ccircle%20cx=%229%22%20cy=%2210%22%20r=%222.4%22/%3E%3Ccircle%20cx=%2223%22%20cy=%228%22%20r=%222.4%22/%3E%3Ccircle%20cx=%2216%22%20cy=%2218%22%20r=%223.3%22/%3E%3Ccircle%20cx=%228.5%22%20cy=%2224%22%20r=%222.4%22/%3E%3Ccircle%20cx=%2224%22%20cy=%2223.5%22%20r=%222.4%22/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -35,7 +42,7 @@
 
   /* ---------- canvas ---------- */
   #viewport {
-    position: fixed; inset: 0; overflow: hidden; touch-action: none;
+    position: fixed; inset: 0; overflow: hidden; touch-action: none; -webkit-touch-callout: none;
     background-image: radial-gradient(circle, var(--grid) 1px, transparent 1.3px);
     background-size: 24px 24px;
   }
@@ -118,6 +125,10 @@
     background: var(--bg); border: 1.5px solid var(--fg); z-index: 10;
   }
   #toolbar { top: 16px; left: 16px; }
+  .grp { display: contents; }
+  .btn[hidden] { display: none !important; }
+  #b-more, .btn .lbl { display: none; }
+  .touch { display: none; }
   .logo { display: flex; width: 32px; height: 32px; align-items: center; justify-content: center; flex: none; }
   .logo svg { width: 26px; height: 26px; }
   .logo rect, .logo circle { fill: var(--fg); }
@@ -129,7 +140,7 @@
     width: 32px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer;
   }
   .btn:hover:not(:disabled) { background: var(--hover); }
-  .btn:active:not(:disabled), .btn.on { background: var(--fg); color: var(--bg); }
+  .btn:active:not(:disabled), .btn.on, .btn.on:hover:not(:disabled) { background: var(--fg); color: var(--bg); }
   .btn:disabled { opacity: .3; cursor: default; }
   .btn[data-tip]:hover::after {
     content: attr(data-tip); position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%);
@@ -366,6 +377,72 @@
   #edges .ghost-line { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
   #edges .ghost-head { fill: var(--line); }
   #edges g.hint .edge-line { stroke-width: 3.5; }
+
+  /* ---------- touch ---------- */
+  @media (pointer: coarse) {
+    .mouse { display: none; }
+    .touch { display: inline; }
+    table.touch { display: table; }
+    .handle { width: 22px; height: 22px; background: transparent; border: 0; }
+    .handle::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--bg); border: 1.5px solid var(--fg); }
+    .handle.t { top: -11px; margin-left: -11px; }
+    .handle.b { bottom: -11px; margin-left: -11px; }
+    .handle.l { left: -11px; margin-top: -11px; }
+    .handle.r { right: -11px; margin-top: -11px; }
+    .node:hover:not(.selected) .handle { opacity: 0; pointer-events: none; }
+    .handle:hover { background: transparent; }
+    .pic-x { width: 30px; height: 30px; }
+    .btn[data-tip]:hover::after { display: none; }
+    .btn:hover:not(:disabled):not(.on) { background: transparent; }
+    .plist li:hover { background: transparent; }
+    #edges .edge-hit { stroke-width: 24; }
+  }
+
+  /* ---------- schermi stretti (telefono) ---------- */
+  @media (max-width: 720px) {
+    #toolbar { top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); }
+    .btn { width: 40px; height: 40px; }
+    .logo { width: 36px; height: 40px; }
+    #b-maps { flex: 1; min-width: 0; width: auto; justify-content: flex-start; }
+    #mapname { max-width: none; flex: 1; text-align: left; font-size: 13px; }
+    #b-more { display: flex; }
+    .top-sep { display: none; }
+    #tb-edit {
+      position: fixed; z-index: 10; display: flex; align-items: center; gap: 2px; padding: 4px;
+      left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom));
+      background: var(--bg); border: 1.5px solid var(--fg); max-width: calc(100% - 16px);
+    }
+    body.readonly #tb-edit, body.previewing #tb-edit { display: none; }
+    #zoombar { display: none; }
+    #tb-more {
+      position: fixed; z-index: 31; display: none; flex-direction: column; align-items: stretch; padding: 4px;
+      top: calc(64px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); min-width: 220px;
+      background: var(--bg); border: 1.5px solid var(--fg); box-shadow: 6px 6px 0 var(--fg);
+    }
+    #toolbar.more-open #tb-more { display: flex; }
+    #tb-more .btn { width: auto; justify-content: flex-start; gap: 12px; padding: 0 12px; height: 44px; }
+    #tb-more .btn .lbl { display: inline; font-size: 13px; }
+    #tb-more .sep { width: auto; height: 1px; margin: 4px 0; }
+    body.previewing #tb-more .ed, body.readonly #tb-more .ed { display: none; }
+    .menu button { padding: 12px 14px; font-size: 13px; }
+    .panel, #history, #ai, #share {
+      left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); width: auto; max-width: none;
+      top: calc(64px + env(safe-area-inset-top)); max-height: calc(100% - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      box-shadow: 4px 4px 0 var(--fg);
+    }
+    .panel .field, #share .plist select.field { font-size: 16px; }
+    .tbtn { height: 38px; }
+    .plist li { padding-top: 10px; padding-bottom: 10px; }
+    .plist .act .btn { width: 36px; height: 36px; }
+    #toast { bottom: calc(76px + env(safe-area-inset-bottom)); max-width: calc(100% - 32px); text-align: center; }
+    #thinkbar, #previewbar { bottom: calc(76px + env(safe-area-inset-bottom)); }
+    body.previewing #previewbar { bottom: calc(12px + env(safe-area-inset-bottom)); }
+    body.previewing #toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+    #help { align-items: flex-start; padding: calc(16px + env(safe-area-inset-top)) 0 16px; overflow-y: auto; }
+    #help .card { padding: 16px; box-shadow: 4px 4px 0 var(--fg); }
+    #help td:first-child { white-space: normal; padding-right: 12px; width: 42%; }
+    #empty { padding: 0 24px; }
+  }
 </style>
 </head>
 <body>
@@ -380,12 +457,13 @@
   <div id="marquee"></div>
 </div>
 
-<div id="empty">doppio clic per creare un concetto<br>trascina dai punti sul bordo per collegare<br>trascina una foto per creare un concetto con immagine</div>
+<div id="empty"><span class="mouse">doppio clic per creare un concetto<br>trascina dai punti sul bordo per collegare<br>trascina una foto per creare un concetto con immagine</span><span class="touch">doppio tocco per creare un concetto<br>tocca un concetto e trascina dai punti sul bordo per collegare<br>due dita per lo zoom</span></div>
 
 <div id="toolbar" class="bar">
   <span class="logo" title="FluidNet" aria-label="FluidNet"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7"/><g><path d="M9 10 16 18M23 8 16 18M16 18 8.5 24M16 18 24 23.5M9 10 23 8M8.5 24 24 23.5"/><circle cx="9" cy="10" r="2.4"/><circle cx="23" cy="8" r="2.4"/><circle cx="16" cy="18" r="3.3"/><circle cx="8.5" cy="24" r="2.4"/><circle cx="24" cy="23.5" r="2.4"/></g></svg></span>
   <button class="btn wide" id="b-maps" data-tip="le tue mappe  M"><svg class="icon" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span id="mapname">…</span></button>
-  <div class="sep"></div>
+  <div class="sep top-sep"></div>
+  <div class="grp" id="tb-edit">
   <button class="btn ed" id="b-add" data-tip="nuovo concetto  N"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <button class="btn ed" id="b-child" data-tip="concetto collegato  Tab"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="6"/><rect x="13" y="15" width="8" height="6"/><path d="M7 9v9h6"/></svg></button>
   <button class="btn ed" id="b-link" data-tip="collega selezionati  L"><svg class="icon" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
@@ -394,17 +472,22 @@
   <div class="sep ed-sep"></div>
   <button class="btn ed" id="b-undo" data-tip="annulla  Ctrl Z"><svg class="icon" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
   <button class="btn ed" id="b-redo" data-tip="ripeti  Ctrl Shift Z"><svg class="icon" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  </div>
   <button class="btn" id="b-share" data-tip="condividi  C"><svg class="icon" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span class="badge" id="sharebadge" hidden></span></button>
-  <button class="btn" id="b-history" data-tip="cronologia versioni  H"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></button>
+  <div class="grp" id="tb-more">
+  <button class="btn" id="b-history" data-tip="cronologia versioni  H"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span class="lbl">cronologia versioni</span></button>
   <div class="sep"></div>
-  <button class="btn" id="b-fit" data-tip="adatta alla vista  F"><svg class="icon" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/></svg></button>
-  <button class="btn" id="b-theme" data-tip="inverti tema  T"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+  <button class="btn" id="b-fit" data-tip="adatta alla vista  F"><svg class="icon" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/></svg><span class="lbl">adatta alla vista</span></button>
+  <button class="btn" id="b-theme" data-tip="inverti tema  T"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span class="lbl">inverti tema</span></button>
   <div class="sep"></div>
-  <button class="btn ed" id="b-new" data-tip="nuova mappa"><svg class="icon" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg></button>
-  <button class="btn ed" id="b-open" data-tip="importa .json"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg></button>
-  <button class="btn" id="b-export" data-tip="esporta"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg></button>
+  <button class="btn ed" id="b-new" data-tip="nuova mappa"><svg class="icon" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg><span class="lbl">nuova mappa</span></button>
+  <button class="btn ed" id="b-open" data-tip="importa .json"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg><span class="lbl">importa .json</span></button>
+  <button class="btn" id="b-export" data-tip="esporta"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg><span class="lbl">esporta</span></button>
   <div class="sep"></div>
-  <button class="btn" id="b-help" data-tip="scorciatoie  ?"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
+  <button class="btn" id="b-install" data-tip="installa l'app" hidden><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 7v7M9 11l3 3 3-3M10 18h4"/></svg><span class="lbl">installa l'app</span></button>
+  <button class="btn" id="b-help" data-tip="scorciatoie  ?"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span class="lbl">aiuto</span></button>
+  </div>
+  <button class="btn" id="b-more" data-tip="altro"><svg class="icon" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
 </div>
 
 <div id="exportmenu" class="menu">
@@ -490,8 +573,21 @@
 
 <div id="help">
   <div class="card">
-    <h2>scorciatoie<button class="btn" id="b-helpclose"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></h2>
-    <table>
+    <h2><span class="mouse">scorciatoie</span><span class="touch">gesti</span><button class="btn" id="b-helpclose"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></h2>
+    <table class="touch">
+      <tr><td>doppio tocco sul vuoto</td><td>nuovo concetto</td></tr>
+      <tr><td>doppio tocco su riquadro</td><td>modifica testo</td></tr>
+      <tr><td>doppio tocco su linea</td><td>aggiungi / modifica relazione</td></tr>
+      <tr><td>tocca un riquadro</td><td>selezionalo: compaiono i punti sul bordo</td></tr>
+      <tr><td>trascina da un punto</td><td>collega a un altro riquadro (o rilascia nel vuoto per crearne uno)</td></tr>
+      <tr><td>tieni premuto un riquadro</td><td>aggiungi / togli dalla selezione</td></tr>
+      <tr><td>trascina sul vuoto</td><td>sposta la vista</td></tr>
+      <tr><td>due dita</td><td>zoom e spostamento</td></tr>
+      <tr><td>barra in basso</td><td>nuovo, collegato, collega, elimina, AI, annulla, ripeti</td></tr>
+      <tr><td>menu ⋯ in alto</td><td>cronologia, vista, tema, mappe, importa, esporta</td></tr>
+      <tr><td>installare l'app</td><td>Android: menu ⋯ → installa l'app · iPhone/iPad: in Safari, Condividi → Aggiungi alla schermata Home</td></tr>
+    </table>
+    <table class="mouse">
       <tr><td>doppio clic sul vuoto</td><td>nuovo concetto</td></tr>
       <tr><td>doppio clic su riquadro</td><td>modifica testo</td></tr>
       <tr><td>doppio clic su linea</td><td>aggiungi / modifica relazione</td></tr>
@@ -541,6 +637,9 @@
   let editing = null;
   let drag = null;
   let lastDown = null;
+  const fingers = new Map();        // dita appoggiate sullo schermo (pointerId -> posizione), per il pinch
+  let press = null;                 // pressione prolungata su un riquadro: aggiunge/toglie dalla selezione
+  function cancelPress() { if (press) { clearTimeout(press); press = null; } }
 
   const $ = s => document.querySelector(s);
   const vp = $('#viewport'), world = $('#world'), nodesEl = $('#nodes'), labelsEl = $('#labels');
@@ -1966,13 +2065,21 @@
   // ---------- pointer ----------
   vp.addEventListener('pointerdown', ev => {
     if (ev.button !== 0 && ev.button !== 1) return;
+    if (ev.pointerType === 'touch') {
+      fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (fingers.size >= 2) { if (fingers.size === 2) startPinch(); return; }
+    }
     closeMenu(); closeMaps();
     if (editing && editing.host.contains(ev.target)) return;
     if (editing) finishEdit(true);
 
     const p = toWorld(ev.clientX, ev.clientY);
-    const handle = ev.target.closest('.handle');
+    let handle = ev.target.closest('.handle');
     const nodeEl = ev.target.closest('.node');
+    if (handle && nodeEl && ev.pointerType === 'touch') {   // il browser "aggancia" il dito ai punti vicini: dentro il riquadro vale il riquadro
+      const r = nodeEl.getBoundingClientRect();
+      if (ev.clientX > r.left + 6 && ev.clientX < r.right - 6 && ev.clientY > r.top + 6 && ev.clientY < r.bottom - 6) handle = null;
+    }
     const edgeEl = ev.target.closest('[data-edge]');
     const link = ev.button === 0 && !ev.shiftKey ? ev.target.closest('a.link') : null;
     linkDown = link ? { href: link.href, x: ev.clientX, y: ev.clientY } : null;
@@ -2016,6 +2123,15 @@
       temp.style.display = '';
     } else if (nodeEl) {
       const id = nodeEl.dataset.id;
+      const before = new Set(sel.nodes);
+      if (ev.pointerType === 'touch' && !ev.shiftKey) press = setTimeout(() => {
+        press = null;
+        if (!drag || drag.type !== 'move' || drag.moved) return;
+        drag = null;
+        before.has(id) ? before.delete(id) : before.add(id);
+        sel.nodes = before; sel.edge = null; updateSel();
+        if (navigator.vibrate) navigator.vibrate(12);
+      }, 500);
       sel.edge = null;
       if (ev.shiftKey) { sel.nodes.has(id) ? sel.nodes.delete(id) : sel.nodes.add(id); }
       else if (!sel.nodes.has(id)) { sel.nodes.clear(); sel.nodes.add(id); }
@@ -2039,12 +2155,22 @@
 
   vp.addEventListener('pointermove', ev => {
     if (!drag) return;
-    if (drag.type === 'pan') {
+    if (drag.type === 'pinch') {
+      if (fingers.size < 2) { drag = null; vp.classList.remove('panning'); save(); return; }
+      if (!fingers.has(ev.pointerId)) return;
+      fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const [a, b] = [...fingers.values()], r = vp.getBoundingClientRect();
+      const k = clamp(drag.k0 * Math.hypot(a.x - b.x, a.y - b.y) / drag.d0, 0.15, 4);
+      const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+      view.k = k; view.x = mx - drag.wx * k; view.y = my - drag.wy * k;
+      applyView();
+    } else if (drag.type === 'pan') {
       view.x = drag.vx + ev.clientX - drag.sx;
       view.y = drag.vy + ev.clientY - drag.sy;
       applyView();
     } else if (drag.type === 'move') {
-      if (!drag.moved && Math.hypot(ev.clientX - drag.cx, ev.clientY - drag.cy) < 3) return;
+      if (!drag.moved && Math.hypot(ev.clientX - drag.cx, ev.clientY - drag.cy) < (ev.pointerType === 'touch' ? 8 : 3)) return;
+      cancelPress();
       if (!drag.moved) Store.begin();   // tutto il trascinamento è un solo passo di Ctrl+Z
       drag.moved = true;
       const p = toWorld(ev.clientX, ev.clientY);
@@ -2079,12 +2205,22 @@
     }
   });
 
+  function startPinch() {
+    cancelPress(); lastDown = null; linkDown = null;
+    if (drag) endDrag({ type: 'pointercancel', clientX: 0, clientY: 0 });
+    const [a, b] = [...fingers.values()], r = vp.getBoundingClientRect();
+    const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+    drag = { type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: view.k, wx: (mx - view.x) / view.k, wy: (my - view.y) / view.k };
+    vp.classList.add('panning');
+  }
   function endDrag(ev) {
+    cancelPress();
     if (!drag) return;
+    if (drag.type === 'pinch' && fingers.size >= 2) return;   // resta almeno una coppia di dita
     const d = drag; drag = null;
     if (renderDeferred) requestRender();   // modifiche remote arrivate durante il trascinamento
     vp.classList.remove('panning');
-    if (d.type === 'pan') save();
+    if (d.type === 'pan' || d.type === 'pinch') save();
     else if (d.type === 'move') {
       if (d.moved) { Store.commit(); updateSel(); }
       else if (!d.shift && sel.nodes.size > 1) { sel.nodes.clear(); sel.nodes.add(d.id); updateSel(); }
@@ -2103,8 +2239,15 @@
       marquee.style.display = 'none';
     }
   }
+  const liftFinger = ev => { fingers.delete(ev.pointerId); };
+  vp.addEventListener('pointerup', liftFinger);
+  vp.addEventListener('pointercancel', liftFinger);
+  addEventListener('pointerup', liftFinger);       // anche se il dito si alza fuori dalla mappa
+  addEventListener('pointercancel', liftFinger);
   vp.addEventListener('pointerup', endDrag);
   vp.addEventListener('pointercancel', endDrag);
+  // pressione prolungata: niente menu del browser sulla mappa
+  vp.addEventListener('contextmenu', ev => { if (matchMedia('(pointer: coarse)').matches && !editing) ev.preventDefault(); });
   // apertura dei link: clic senza trascinamento
   vp.addEventListener('pointerup', ev => {
     const l = linkDown; linkDown = null;
@@ -2182,7 +2325,7 @@
     if (ev.altKey) return;
     switch (k) {
       case 'Delete': case 'Backspace': ev.preventDefault(); deleteSel(); break;
-      case 'Escape': clearSel(); updateSel(); closeMenu(); closeMaps(); toggleHistory(false); toggleAI(false); toggleShare(false); break;
+      case 'Escape': clearSel(); updateSel(); closeMenu(); closeMore(); closeMaps(); toggleHistory(false); toggleAI(false); toggleShare(false); break;
       case 'c': case 'C': ev.preventDefault(); toggleShare(); break;
       case 'h': case 'H': ev.preventDefault(); toggleHistory(); break;
       case 'e': case 'E': ev.preventDefault(); toggleAI(); break;
@@ -2228,6 +2371,36 @@
   }
   const menu = $('#exportmenu');
   function closeMenu() { menu.classList.remove('open'); $('#b-export').classList.remove('on'); }
+
+  // menu ⋯ (schermi stretti): le voci secondarie della barra
+  const toolbar = $('#toolbar');
+  function closeMore() { toolbar.classList.remove('more-open'); $('#b-more').classList.remove('on'); }
+  $('#b-more').onclick = e => {
+    e.stopPropagation();
+    const open = !toolbar.classList.contains('more-open');
+    closeMenu(); closeMaps();
+    toolbar.classList.toggle('more-open', open); $('#b-more').classList.toggle('on', open);
+  };
+  $('#tb-more').addEventListener('click', e => { if (e.target.closest('.btn') && toolbar.classList.contains('more-open')) setTimeout(closeMore, 0); });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#tb-more, #b-more')) closeMore(); });
+  // colore della barra del browser sul telefono, come il tema
+  const themeMeta = document.querySelector('meta[name=theme-color]');
+  new MutationObserver(() => themeMeta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim())
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+  // ---------- app installabile (PWA) ----------
+  let installPrompt = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('#b-install').hidden = false; });
+  addEventListener('appinstalled', () => { installPrompt = null; $('#b-install').hidden = true; toast('FluidNet installata'); });
+  $('#b-install').onclick = async () => {
+    if (!installPrompt) return;
+    const p = installPrompt; installPrompt = null; $('#b-install').hidden = true;
+    p.prompt();
+    try { await p.userChoice; } catch (_) {}
+  };
+  if ('serviceWorker' in navigator && isSecureContext && location.hostname !== 'fluidnet.local') {
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
 
   $('#b-add').onclick = newAtCenter;
   $('#b-child').onclick = () => { if (sel.nodes.size === 1) addChild([...sel.nodes][0]); };
@@ -3357,8 +3530,10 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     e.stopPropagation();
     if (menu.classList.contains('open')) return closeMenu();
     const r = $('#b-export').getBoundingClientRect();
-    menu.style.left = r.left + 'px'; menu.style.top = (r.bottom + 10) + 'px';
+    menu.style.top = (r.bottom + 10) + 'px';
     menu.classList.add('open'); $('#b-export').classList.add('on');
+    menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+    closeMore();
   };
   document.addEventListener('pointerdown', e => { if (!menu.contains(e.target) && !e.target.closest('#b-export')) closeMenu(); });
   menu.querySelectorAll('button').forEach(b => b.onclick = () => {
