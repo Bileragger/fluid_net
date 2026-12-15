@@ -172,6 +172,7 @@
   #help h2 .btn { margin-left: auto; width: 28px; height: 28px; }
   #help table { border-collapse: collapse; width: 100%; font-size: 12px; }
   #help td { padding: 5px 0; vertical-align: top; border-top: 1px solid var(--grid); }
+  #help .ver { margin: 14px 0 0; font-size: 11px; color: var(--muted); }
   #help td:first-child { white-space: nowrap; padding-right: 20px; color: var(--muted); }
 
   #toast {
@@ -619,6 +620,7 @@
       <tr><td>Ctrl/Cmd + S</td><td>salva .json</td></tr>
       <tr><td>F &nbsp; T &nbsp; Esc</td><td>adatta vista &nbsp; inverti tema &nbsp; deseleziona</td></tr>
     </table>
+    <p class="ver" id="appver"></p>
   </div>
 </div>
 
@@ -629,6 +631,12 @@
 <script>
 (() => {
   'use strict';
+
+  // ---------- versione ----------
+  // Da aumentare a ogni modifica pubblicata: compare nell'aiuto e nel logo, e chi apre
+  // l'app dopo un aggiornamento vede un avviso con la nuova versione.
+  const APP_VERSION = '1.1.0';
+  const APP_DATE = '2026-12-15';
 
   // ---------- state ----------
   const LEGACY = 'mappa-concettuale.v1';
@@ -2406,6 +2414,15 @@
   };
   if ('serviceWorker' in navigator && isSecureContext && location.hostname !== 'fluidnet.local') {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+
+  {
+    const d = new Date(APP_DATE + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+    $('#appver').textContent = `FluidNet ${APP_VERSION} · ${d}`;
+    $('.logo').title = `FluidNet ${APP_VERSION}`;
+    let seen = null;
+    try { seen = localStorage.getItem('fluidnet.version'); localStorage.setItem('fluidnet.version', APP_VERSION); } catch (_) {}
+    if (seen && seen !== APP_VERSION) setTimeout(() => toast(`FluidNet aggiornata alla versione ${APP_VERSION}`), 800);
   }
 
   $('#b-add').onclick = newAtCenter;
