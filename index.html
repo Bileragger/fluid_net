@@ -306,6 +306,7 @@
   #ai select.field { padding: 5px 6px; }
   #ai a { color: inherit; }
   #ai .row { display: flex; align-items: center; gap: 8px; }
+  #ai .prov { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 2px; border-top: 1px solid var(--grid); }
   /* condivisione */
   #share { left: auto; right: 16px; top: 16px; width: 340px; max-height: calc(100% - 110px); }
   #sharebody { overflow-y: auto; }
@@ -529,22 +530,27 @@
 <div id="ai" class="panel">
   <div class="head">
     <h2>esplodi concetti</h2><span class="count" id="aicount"></span>
-    <button class="btn" id="b-aisettings" title="impostazioni Gemini"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <button class="btn" id="b-aisettings" title="impostazioni AI"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     <button class="btn" id="b-aiclose" title="chiudi  E"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
   <div id="aisetup" class="aibox" hidden>
-    <p>Per i suggerimenti serve una chiave API di Gemini: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">creala su Google AI Studio</a>.</p>
-    <label>chiave API<input id="aikey" class="field" type="password" placeholder="incolla qui la chiave" autocomplete="off" spellcheck="false"></label>
-    <label>modello<select id="aimodel" class="field"></select></label>
-    <div class="row"><button class="tbtn primary" id="aikeysave">salva</button><button class="tbtn" id="aikeydel">rimuovi chiave</button><span class="note" id="aikeymsg"></span></div>
-    <p class="note">La chiave resta solo in questo browser. Quando chiedi suggerimenti, il testo della mappa (non le foto) viene inviato a Google.</p>
+    <p>Per i suggerimenti serve almeno una chiave: <b>Gemini</b> (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>) o <b>OpenRouter</b> (<a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">openrouter.ai/keys</a>, anche con modelli gratuiti). Con entrambe, se il primo non risponde si passa all’altro.</p>
+    <div class="prov"><b>Gemini</b>
+      <label>chiave API<input id="aikey" class="field" type="password" placeholder="incolla qui la chiave Gemini" autocomplete="off" spellcheck="false"></label>
+      <label>modello<select id="aimodel" class="field"></select></label></div>
+    <div class="prov"><b>OpenRouter</b>
+      <label>chiave API<input id="aiorkey" class="field" type="password" placeholder="sk-or-…" autocomplete="off" spellcheck="false"></label>
+      <label>modello<select id="aiormodel" class="field"></select></label></div>
+    <label>usa per primo<select id="aiprimary" class="field"><option value="gemini">Gemini</option><option value="openrouter">OpenRouter</option></select></label>
+    <div class="row"><button class="tbtn primary" id="aikeysave">salva</button><button class="tbtn" id="aikeydel">rimuovi chiavi</button><span class="note" id="aikeymsg"></span></div>
+    <p class="note">Le chiavi restano solo in questo browser. Quando chiedi suggerimenti, il testo della mappa (non le foto) viene inviato al servizio scelto: Google, oppure OpenRouter, che lo passa al fornitore del modello.</p>
   </div>
   <div id="aibrief" class="aibox" hidden>
     <div class="row">
       <button class="bhead" id="aibrieftog" title="mostra / nascondi"><span class="caret">▾</span>comprensione della mappa</button>
       <button class="tbtn" id="aibriefgen" title="riscrivi la descrizione leggendo la mappa attuale">↻ rigenera</button>
     </div>
-    <textarea id="aibrieftext" class="field" rows="6" spellcheck="false" placeholder="Nessuna descrizione: verrà scritta da Gemini alla prima richiesta. Puoi anche scriverla tu: argomento, a chi è rivolta la mappa, cosa deve spiegare."></textarea>
+    <textarea id="aibrieftext" class="field" rows="6" spellcheck="false" placeholder="Nessuna descrizione: verrà scritta dall’AI alla prima richiesta. Puoi anche scriverla tu: argomento, a chi è rivolta la mappa, cosa deve spiegare."></textarea>
     <span class="note" id="aibriefnote"></span>
   </div>
   <div id="aiask" class="aibox" hidden>
@@ -599,7 +605,7 @@
       <tr><td>trascina una foto</td><td>sul riquadro: aggiunge l'immagine · sul vuoto: nuovo concetto con immagine</td></tr>
       <tr><td>Ctrl/Cmd + V</td><td>incolla un'immagine nel concetto selezionato</td></tr>
       <tr><td>clic su un link</td><td>apre il link in una nuova scheda</td></tr>
-      <tr><td>E</td><td>esplodi concetti: suggerimenti AI (Gemini) da approvare uno per uno</td></tr>
+      <tr><td>E</td><td>esplodi concetti: suggerimenti AI (Gemini o OpenRouter) da approvare uno per uno</td></tr>
       <tr><td>M</td><td>elenco delle mappe</td></tr>
       <tr><td>H</td><td>cronologia: versioni automatiche e salvate, anteprima e ripristino</td></tr>
       <tr><td>C</td><td>condivisione: accesso, mappe nel cloud, inviti, chi è online</td></tr>
@@ -1580,7 +1586,7 @@
     } else {
       if (!m || !m.cloud) {
         h += `<div class="sbox"><p><b>${title}</b> è solo su questo dispositivo.</p>
-          <p class="note">Spostandola nel cloud potrai invitare altre persone per email e modificarla insieme in tempo reale. Cronologia delle versioni e chiave Gemini restano su questo dispositivo.</p>
+          <p class="note">Spostandola nel cloud potrai invitare altre persone per email e modificarla insieme in tempo reale. Cronologia delle versioni e chiavi AI restano su questo dispositivo.</p>
           <div class="row"><button class="tbtn primary" data-sact="upload">sposta nel cloud</button></div><span class="err" hidden></span></div>`;
       } else {
         h += `<div class="sbox"><p id="sharepeople"></p></div>`;
@@ -2531,13 +2537,17 @@
     if (!doc.nodes.some(n => n.x > r.x0 && n.x < r.x1 && n.y > r.y0 && n.y < r.y1)) fit();
   }
 
-  // ---------- esplodi concetti: suggerimenti AI (Gemini) ----------
-  // Gemini legge la mappa e propone modifiche; nessuna viene applicata senza approvazione.
+  // ---------- esplodi concetti: suggerimenti AI (Gemini, o OpenRouter come riserva) ----------
+  // Il modello legge la mappa e propone modifiche; nessuna viene applicata senza approvazione.
   const AI_STORE = 'mappa-concettuale.ai';
   const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
   const FALLBACK_MODEL = 'gemini-2.5-flash';
+  const OPENROUTER = 'https://openrouter.ai/api/v1';
+  const OR_FREE = 'openrouter/free';   // router di OpenRouter: sceglie un modello gratuito disponibile
   const aiEl = $('#ai'), aiList = $('#ailist');
   let aiCfg = (() => { try { return JSON.parse(localStorage.getItem(AI_STORE)) || {}; } catch (_) { return {}; } })();
+  if (aiCfg.key && !aiCfg.gemini)   // impostazioni della versione con solo Gemini
+    aiCfg = { primary: 'gemini', gemini: { key: aiCfg.key, models: aiCfg.models, model: aiCfg.model }, briefClosed: aiCfg.briefClosed };
   const saveAiCfg = () => { try { localStorage.setItem(AI_STORE, JSON.stringify(aiCfg)); } catch (_) {} };
   const aiState = new Map();   // mapId -> { items, note, error, refs, versioned }
   let aiBusy = null;           // { ctrl, mid } durante una richiesta
@@ -2607,9 +2617,9 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     aiEl.classList.toggle('open', open);
     $('#b-ai').classList.toggle('on', open);
     if (!open) { clearGhost(); syncThinking(); return; }
-    if (!aiCfg.key) aiSettings = true;
+    if (!aiOn()) aiSettings = true;
     renderAI();
-    (aiCfg.key && !aiSettings ? $('#aiprompt') : $('#aikey')).focus();
+    (aiOn() && !aiSettings ? $('#aiprompt') : $('#aikey')).focus();
   }
   function updateAIScope() {
     if (!aiEl.classList.contains('open')) return;
@@ -2815,7 +2825,7 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     document.body.classList.toggle('thinking', on);
     document.body.classList.toggle('ai-open', aiEl.classList.contains('open'));
     aiEl.classList.toggle('busy', on);
-    if (on) $('#tb-msg').textContent = aiBusy.status || (aiCfg.model || FALLBACK_MODEL) + ' sta ragionando…';
+    if (on) $('#tb-msg').textContent = aiBusy.status || shortModel(aiAsked()) + ' sta ragionando…';
   }
   $('#tb-stop').onclick = () => { if (aiBusy) aiBusy.ctrl.abort(); };
   $('#tb-open').onclick = () => toggleAI(true);
@@ -2823,7 +2833,7 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     syncThinking();
     if (!aiEl.classList.contains('open')) return;
     const s = aiOf(mapId);
-    const needKey = !aiCfg.key;
+    const needKey = !aiOn();
     const setup = $('#aisetup');
     if ((needKey || aiSettings) && setup.hidden) fillSettings();
     setup.hidden = !(needKey || aiSettings);
@@ -2838,7 +2848,7 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     updateAIScope();
     const st = $('#aistatus');
     st.classList.toggle('err', !!s.error && !busy);
-    st.textContent = busy ? (aiBusy.status || `${aiCfg.model || FALLBACK_MODEL} sta leggendo la mappa…`) : s.error ? '⚠ ' + s.error : s.note;
+    st.textContent = busy ? (aiBusy.status || `${shortModel(aiAsked())} sta leggendo la mappa…`) : s.error ? '⚠ ' + s.error : s.note;
     const pending = s.items.filter(i => i.status === 'pending');
     const applied = s.items.filter(i => i.status === 'applied').length;
     const rejected = s.items.filter(i => i.status === 'rejected').length;
@@ -2875,13 +2885,13 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     const stale = !!brief && brief.n != null && Math.abs(doc.nodes.length - brief.n) >= Math.max(5, brief.n * 0.5);
     box.classList.toggle('stale', stale && !briefBusy);
     let t;
-    if (briefBusy) t = aiBusy.status || 'Gemini sta rileggendo la mappa…';
+    if (briefBusy) t = aiBusy.status || 'l’AI sta rileggendo la mappa…';
     else if (busy && !brief) t = 'la descrizione verrà scritta insieme ai suggerimenti…';
     else if (!brief) t = 'non ancora scritta';
     else {
       const when = new Date(brief.ts).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
       t = (brief.src === 'user' ? 'modificata da te' : brief.src === 'file' ? 'importata dal file' : 'scritta da ' + brief.src) + ' · ' + when +
-        ' · inviata a Gemini in ogni richiesta' + (stale ? '\nla mappa è cambiata molto da allora: valuta ↻ rigenera' : '');
+        ' · inviata all’AI in ogni richiesta' + (stale ? '\nla mappa è cambiata molto da allora: valuta ↻ rigenera' : '');
     }
     note.textContent = t;
     note.style.whiteSpace = 'pre-line';
@@ -2936,7 +2946,7 @@ Scrivi in understanding ${BRIEF_SPEC}`;
   $('#ainone').onclick = () => reject(aiOf(mapId).items.filter(i => i.status === 'pending'));
   $('#b-ai').onclick = () => toggleAI();
   $('#b-aiclose').onclick = () => toggleAI(false);
-  $('#b-aisettings').onclick = () => { if (!aiCfg.key) return; aiSettings = !aiSettings; renderAI(); };
+  $('#b-aisettings').onclick = () => { if (!aiOn()) return; aiSettings = !aiSettings; renderAI(); };
   $('#aigo').onclick = explode;
   $('#aiprompt').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); explode(); } });
 
@@ -3015,23 +3025,63 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     applyView(); save();
   }
 
-  // --- impostazioni: chiave e modello ---
+  // --- impostazioni: fornitori, chiavi e modelli ---
+  // aiCfg = { primary: 'gemini'|'openrouter', gemini: { key, models, model }, openrouter: { key, models, model }, briefClosed }
   function fillSettings() {
-    $('#aikey').value = aiCfg.key || '';
+    const g = aiCfg.gemini || {}, o = aiCfg.openrouter || {};
+    $('#aikey').value = g.key || '';
+    $('#aiorkey').value = o.key || '';
     $('#aikeymsg').textContent = '';
-    const selEl = $('#aimodel');
-    const models = aiCfg.models && aiCfg.models.length ? aiCfg.models : [{ id: aiCfg.model || FALLBACK_MODEL, label: aiCfg.model || FALLBACK_MODEL }];
-    selEl.innerHTML = models.map(m => `<option value="${esc(m.id)}">${esc(m.label)}${m.label !== m.id ? ' — ' + esc(m.id) : ''}</option>`).join('');
-    selEl.value = aiCfg.model || models[0].id;
+    const gm = g.models && g.models.length ? g.models : [{ id: g.model || FALLBACK_MODEL, label: g.model || FALLBACK_MODEL }];
+    const gsel = $('#aimodel');
+    gsel.innerHTML = gm.map(m => `<option value="${esc(m.id)}">${esc(m.label)}${m.label !== m.id ? ' — ' + esc(m.id) : ''}</option>`).join('');
+    gsel.value = g.model || pickModel(gm).id;
+    fillORModels(o.models || orModels);
+    $('#aiprimary').value = aiCfg.primary || 'gemini';
+    if (!o.models && !orModels) loadORModels().then(ms => { if (ms && !$('#aisetup').hidden) fillORModels(ms); }).catch(() => {});
+  }
+  function fillORModels(ms) {
+    const o = aiCfg.openrouter || {}, sel = $('#aiormodel');
+    const cur = sel.value || o.model || OR_FREE;
+    const list = ms && ms.length ? ms : [];
+    const opt = m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`;
+    sel.innerHTML = `<option value="${OR_FREE}">automatico gratuito (openrouter/free)</option>` +
+      (list.some(m => m.free) ? '<optgroup label="gratuiti">' + list.filter(m => m.free).map(opt).join('') + '</optgroup>' : '') +
+      (list.some(m => !m.free) ? '<optgroup label="a pagamento (serve credito)">' + list.filter(m => !m.free).map(opt).join('') + '</optgroup>' : '') +
+      (cur !== OR_FREE && !list.some(m => m.id === cur) ? opt({ id: cur, label: cur }) : '');
+    sel.value = cur;
+  }
+  // elenco pubblico dei modelli OpenRouter: solo quelli che sanno rispondere in JSON
+  let orModels = null;
+  async function loadORModels() {
+    const res = await fetch(`${OPENROUTER}/models`);
+    if (!res.ok) return null;
+    const j = await res.json();
+    const ms = (j.data || [])
+      .filter(m => (m.supported_parameters || []).includes('response_format') && !/^openrouter\//.test(m.id) &&
+        ((m.architecture && m.architecture.output_modalities) || ['text']).includes('text'))
+      .map(m => ({
+        id: m.id, label: m.name || m.id,
+        free: /:free$/.test(m.id) || (m.pricing && +m.pricing.prompt === 0 && +m.pricing.completion === 0),
+        r: (m.supported_parameters || []).includes('reasoning'),
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    orModels = ms;
+    if (aiCfg.openrouter) { aiCfg.openrouter.models = ms; saveAiCfg(); }
+    return ms;
   }
   async function listModels(key) {
     const res = await fetch(`${GEMINI}/models?pageSize=1000`, { headers: { 'x-goog-api-key': key } });
     const j = await res.json().catch(() => null);
-    if (!res.ok) throw Object.assign(new Error(apiError(res.status, j)), { status: res.status });
+    if (!res.ok) throw Object.assign(new Error(apiError('gemini', res.status, j)), { status: res.status });
     return ((j && j.models) || [])
       .filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/i.test(m.name) &&
         !/(embed|tts|image|live|audio|vision|aqa|robotics|computer|native)/i.test(m.name))
       .map(m => ({ id: m.name.replace(/^models\//, ''), label: m.displayName || m.name.replace(/^models\//, '') }));
+  }
+  async function checkORKey(key) {
+    const res = await fetch(`${OPENROUTER}/key`, { headers: { Authorization: 'Bearer ' + key } });
+    if (!res.ok) { const j = await res.json().catch(() => null); throw Object.assign(new Error(apiError('openrouter', res.status, j)), { status: res.status }); }
   }
   // preferisce il "flash" stabile più recente: veloce, economico e adatto a questo compito
   function pickModel(models) {
@@ -3043,52 +3093,72 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     return models.slice().sort((a, b) => score(b) - score(a))[0];
   }
   $('#aikeysave').onclick = async () => {
-    const key = $('#aikey').value.trim();
+    const gkey = $('#aikey').value.trim(), okey = $('#aiorkey').value.trim();
     const msg = $('#aikeymsg');
-    if (!key) { msg.textContent = 'inserisci la chiave'; return; }
-    msg.textContent = 'verifico la chiave…';
-    try {
-      const models = await listModels(key);
-      if (!models.length) throw new Error('nessun modello Gemini disponibile per questa chiave');
-      const keepModel = key === aiCfg.key && models.some(m => m.id === $('#aimodel').value) ? $('#aimodel').value : null;
-      aiCfg = { key, models, model: keepModel || pickModel(models).id };
-    } catch (e) {
-      if (e.status) { msg.textContent = e.message; return; }
-      // rete non raggiungibile: salvo comunque, il modello resta quello scelto
-      aiCfg = { ...aiCfg, key, model: $('#aimodel').value || FALLBACK_MODEL };
+    if (!gkey && !okey) { msg.textContent = 'inserisci almeno una chiave'; return; }
+    msg.textContent = 'verifico le chiavi…';
+    const next = { briefClosed: aiCfg.briefClosed, primary: $('#aiprimary').value, gemini: null, openrouter: null };
+    if (gkey) {
+      const old = aiCfg.gemini || {};
+      try {
+        const models = await listModels(gkey);
+        if (!models.length) throw Object.assign(new Error('nessun modello Gemini disponibile per questa chiave'), { status: 404 });
+        const want = $('#aimodel').value;
+        next.gemini = { key: gkey, models, model: models.some(m => m.id === want) && (gkey === old.key || want !== FALLBACK_MODEL) ? want : pickModel(models).id };
+      } catch (e) {
+        if (e.status) { msg.textContent = 'Gemini: ' + e.message; return; }
+        next.gemini = { ...old, key: gkey, model: $('#aimodel').value || FALLBACK_MODEL };   // rete assente: salvo comunque
+      }
     }
+    if (okey) {
+      try { await checkORKey(okey); }
+      catch (e) { if (e.status) { msg.textContent = 'OpenRouter: ' + e.message; return; } }
+      next.openrouter = { key: okey, models: (aiCfg.openrouter && aiCfg.openrouter.models) || orModels, model: $('#aiormodel').value || OR_FREE };
+    }
+    if (!next[next.primary]) next.primary = next.gemini ? 'gemini' : 'openrouter';
+    aiCfg = next;
     saveAiCfg();
     aiSettings = false;
     $('#aisetup').hidden = true;
     renderAI();
     $('#aiprompt').focus();
-    toast('Gemini pronto · ' + aiCfg.model);
+    const order = aiOrder();
+    toast('AI pronta · ' + aiModelOf(order[0]) + (order[1] ? ' · riserva: ' + aiModelOf(order[1]) : ''));
   };
-  $('#aikeydel').onclick = () => { aiCfg = {}; saveAiCfg(); aiSettings = true; $('#aisetup').hidden = true; renderAI(); toast('chiave rimossa'); };
-  $('#aimodel').onchange = e => { if (aiCfg.key) { aiCfg.model = e.target.value; saveAiCfg(); } };
-  $('#aikey').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#aikeysave').click(); } });
+  $('#aikeydel').onclick = () => { aiCfg = { briefClosed: aiCfg.briefClosed }; saveAiCfg(); aiSettings = true; $('#aisetup').hidden = true; renderAI(); toast('chiavi rimosse'); };
+  $('#aimodel').onchange = e => { if (aiCfg.gemini && aiCfg.gemini.key) { aiCfg.gemini.model = e.target.value; saveAiCfg(); } };
+  $('#aiormodel').onchange = e => { if (aiCfg.openrouter && aiCfg.openrouter.key) { aiCfg.openrouter.model = e.target.value; saveAiCfg(); } };
+  $('#aiprimary').onchange = e => { if (aiCfg[e.target.value] && aiCfg[e.target.value].key) { aiCfg.primary = e.target.value; saveAiCfg(); } };
+  for (const id of ['#aikey', '#aiorkey']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#aikeysave').click(); } });
 
-  // --- richiesta a Gemini ---
-  function apiError(status, j) {
+  // --- richiesta al servizio AI ---
+  const PROV_NAME = { gemini: 'Gemini', openrouter: 'OpenRouter' };
+  function apiError(prov, status, j) {
     const m = (j && j.error && j.error.message) || '';
+    const P = PROV_NAME[prov];
+    if (status === 0) return 'servizio non raggiungibile';
+    if (status === 408) return 'nessuna risposta entro ' + AI_TIMEOUT / 1000 + ' secondi';
     if (status === 400 && /api key/i.test(m)) return 'chiave API non valida';
-    if (status === 401 || status === 403) return 'la chiave non ha accesso all’API Gemini';
+    if (status === 401) return 'chiave API non valida';
+    if (status === 402) return 'credito OpenRouter esaurito: scegli un modello gratuito';
+    if (status === 403) return prov === 'gemini' ? 'la chiave non ha accesso all’API Gemini' : 'richiesta rifiutata da OpenRouter';
     if (status === 404) return 'modello non disponibile: scegline un altro nelle impostazioni';
-    if (status === 429) return 'limite di richieste raggiunto: riprova tra poco';
-    if (status === 503) return 'Gemini è sovraccarico';
-    if (status === 504) return 'Gemini ha impiegato troppo tempo a rispondere';
-    if (status >= 500) return 'errore interno di Gemini';
+    if (status === 429) return 'limite di richieste raggiunto';
+    if (status === 502 || status === 503) return P + (prov === 'openrouter' ? ': il modello è sovraccarico o non disponibile' : ' è sovraccarico');
+    if (status === 504) return P + ' ha impiegato troppo tempo a rispondere';
+    if (status >= 500) return 'errore interno di ' + P;
     return m || 'errore ' + status;
   }
-  class GeminiError extends Error {
-    constructor(status, j, model) {
-      super(apiError(status, j));
-      this.status = status; this.model = model;
+  class AIError extends Error {
+    constructor(prov, model, status, j, message) {
+      super(message || apiError(prov, status, j));
+      this.prov = prov; this.status = status; this.model = model;
       this.detail = String((j && j.error && j.error.message) || '').replace(/\s+/g, ' ').trim().slice(0, 220);
     }
   }
-  // sovraccarico, errori interni e timeout spesso passano riprovando; la quota (429) vale per modello
-  const RETRY = new Set([500, 502, 503, 504]);
+  const AI_TIMEOUT = 60000;   // oltre, si passa al modello successivo
+  // sovraccarico, errori interni, tempo scaduto e rete: spesso passano riprovando o cambiando modello
+  const RETRY = new Set([0, 408, 429, 500, 502, 503, 504]);
   function mapData() {
     const toC = new Map(), cmap = new Map(), emap = new Map();
     doc.nodes.forEach((n, i) => { toC.set(n.id, 'c' + (i + 1)); cmap.set('c' + (i + 1), n.id); });
@@ -3133,12 +3203,37 @@ Scrivi in understanding ${BRIEF_SPEC}`;
   const SCHEMA_HINT = '{"summary": "…", "suggestions": [{"kind": "add_concept | add_link | edit_concept | edit_link | remove_link | remove_concept", ' +
     '"ref": "n1", "text": "…", "parent": "c1", "label": "…", "from": "c1", "to": "n1", "node": "c2", "edge": "r1", "reason": "…"}]} ' +
     '(includi in ogni suggerimento solo i campi pertinenti al suo kind)';
-  async function requestOnce(model, task, signal, schema) {
+  // ragionamento interno ridotto al minimo: per proporre concetti non serve, e rallenta molto la risposta
+  function geminiThinking(model) {
+    const v = parseFloat((model.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+    if (v >= 3) return { thinkingLevel: /pro/.test(model) ? 'low' : 'minimal' };
+    if (v >= 2.5) return { thinkingBudget: /pro/.test(model) ? 128 : 0 };
+    return null;
+  }
+  function parseJSON(out) {
+    try { return JSON.parse(out); }
+    catch (_) { const m = out.match(/\{[\s\S]*\}/); if (m) try { return JSON.parse(m[0]); } catch (_) {} }
+    throw new Error('risposta non leggibile');
+  }
+  // schema in stile Gemini (OBJECT, STRING…) -> JSON Schema standard per OpenRouter
+  function toJSONSchema(s) {
+    if (Array.isArray(s)) return s.map(toJSONSchema);
+    if (!s || typeof s !== 'object') return s;
+    const o = {};
+    for (const [k, v] of Object.entries(s)) {
+      if (k === 'propertyOrdering') continue;
+      o[k] = k === 'type' ? String(v).toLowerCase() : k === 'properties' ? Object.fromEntries(Object.entries(v).map(([p, x]) => [p, toJSONSchema(x)])) : toJSONSchema(v);
+    }
+    return o;
+  }
+  async function requestGemini(model, task, signal, schema, thinking = true) {
     const gen = { responseMimeType: 'application/json', temperature: 0.7 };
     if (schema) gen.responseSchema = task.schema;
+    const th = thinking && geminiThinking(model);
+    if (th) gen.thinkingConfig = th;
     const res = await fetch(`${GEMINI}/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST', signal,
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': aiCfg.key },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': aiCfg.gemini.key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: schema ? task.system : task.system + '\n\nRispondi solo con un oggetto JSON di questa forma: ' + task.hint }] },
         contents: [{ role: 'user', parts: [{ text: task.text }] }],
@@ -3147,51 +3242,120 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     });
     const j = await res.json().catch(() => null);
     if (!res.ok) {
-      console.warn('[esplodi concetti] Gemini', model, res.status, j);
-      throw new GeminiError(res.status, j, model);
+      // modello che non accetta questa impostazione di ragionamento: si riprova senza
+      if (res.status === 400 && th && /think/i.test((j && j.error && j.error.message) || '')) return requestGemini(model, task, signal, schema, false);
+      console.warn('[AI] Gemini', model, res.status, j);
+      throw new AIError('gemini', model, res.status, j);
     }
     const cand = j && j.candidates && j.candidates[0];
-    if (!cand) throw new Error(j && j.promptFeedback && j.promptFeedback.blockReason ? 'richiesta bloccata da Gemini (' + j.promptFeedback.blockReason + ')' : 'nessuna risposta da Gemini');
+    if (!cand) throw new AIError('gemini', model, 200, j, j && j.promptFeedback && j.promptFeedback.blockReason ? 'richiesta bloccata da Gemini (' + j.promptFeedback.blockReason + ')' : 'nessuna risposta');
     const out = ((cand.content && cand.content.parts) || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
-    if (!out) throw new Error(cand.finishReason === 'MAX_TOKENS' ? 'risposta troppo lunga, riprova' : 'risposta vuota (' + (cand.finishReason || '?') + ')');
-    try { return JSON.parse(out); }
-    catch (_) { const m = out.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); throw new Error('risposta non leggibile, riprova'); }
+    if (!out) throw new AIError('gemini', model, 200, null, cand.finishReason === 'MAX_TOKENS' ? 'risposta troppo lunga' : 'risposta vuota (' + (cand.finishReason || '?') + ')');
+    try { return { data: parseJSON(out), model }; } catch (e) { throw new AIError('gemini', model, 200, null, e.message); }
   }
-  function alternativeModel(primary) {
-    const others = (aiCfg.models || []).filter(m => m.id !== primary);
-    if (others.length) return pickModel(others).id;
-    return primary !== FALLBACK_MODEL ? FALLBACK_MODEL : null;
+  async function requestOpenRouter(model, task, signal, schema) {
+    const info = ((aiCfg.openrouter && aiCfg.openrouter.models) || []).find(m => m.id === model);
+    const body = {
+      model,
+      messages: [
+        { role: 'system', content: schema ? task.system : task.system + '\n\nRispondi solo con un oggetto JSON di questa forma: ' + task.hint },
+        { role: 'user', content: task.text },
+      ],
+      temperature: 0.7,
+      response_format: schema
+        ? { type: 'json_schema', json_schema: { name: 'risposta', strict: false, schema: toJSONSchema(task.schema) } }
+        : { type: 'json_object' },
+    };
+    if (info && info.r) body.reasoning = { effort: 'low', exclude: true };
+    const res = await fetch(`${OPENROUTER}/chat/completions`, {
+      method: 'POST', signal,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + aiCfg.openrouter.key, 'X-Title': 'FluidNet', 'HTTP-Referer': appLink() || location.origin },
+      body: JSON.stringify(body),
+    });
+    const j = await res.json().catch(() => null);
+    if (!res.ok || (j && j.error)) {
+      const st = !res.ok ? res.status : (j.error && +j.error.code) || 502;
+      console.warn('[AI] OpenRouter', model, st, j);
+      throw new AIError('openrouter', model, st, j);
+    }
+    const ch = j && j.choices && j.choices[0];
+    const used = (j && j.model) || model;
+    if (!ch || ch.error) throw new AIError('openrouter', used, (ch && ch.error && +ch.error.code) || 502, ch ? { error: ch.error } : j, ch ? null : 'nessuna risposta');
+    const out = (ch.message && ch.message.content) || '';
+    if (!out) throw new AIError('openrouter', used, 200, null, ch.finish_reason === 'length' ? 'risposta troppo lunga' : 'risposta vuota (' + (ch.finish_reason || '?') + ')');
+    try { return { data: parseJSON(out), model: used }; } catch (e) { throw new AIError('openrouter', used, 200, null, e.message); }
+  }
+  // un tentativo, con limite di tempo; annullare la richiesta (Esc) interrompe anche questo
+  async function requestOnce(step, task, signal) {
+    const ctrl = new AbortController();
+    let timedOut = false;
+    const t = setTimeout(() => { timedOut = true; ctrl.abort(); }, AI_TIMEOUT);
+    const stop = () => ctrl.abort();
+    signal.addEventListener('abort', stop, { once: true });
+    try {
+      return await (step.p === 'gemini' ? requestGemini : requestOpenRouter)(step.model, task, ctrl.signal, step.schema);
+    } catch (e) {
+      if (e.name === 'AbortError') { if (timedOut && !signal.aborted) throw new AIError(step.p, step.model, 408); throw e; }
+      if (e instanceof TypeError) throw new AIError(step.p, step.model, 0);   // rete o servizio irraggiungibile
+      throw e;
+    } finally { clearTimeout(t); signal.removeEventListener('abort', stop); }
+  }
+  // fornitori con una chiave, il principale per primo
+  const aiOn = () => !!((aiCfg.gemini && aiCfg.gemini.key) || (aiCfg.openrouter && aiCfg.openrouter.key));
+  function aiOrder() {
+    const ps = ['gemini', 'openrouter'].filter(p => aiCfg[p] && aiCfg[p].key);
+    return ps.sort((a, b) => (b === aiCfg.primary) - (a === aiCfg.primary));
+  }
+  const aiModelOf = p => p === 'gemini' ? (aiCfg.gemini.model || FALLBACK_MODEL) : (aiCfg.openrouter.model || OR_FREE);
+  const aiAsked = () => { const p = aiOrder()[0]; return p ? aiModelOf(p) : FALLBACK_MODEL; };
+  const shortModel = m => m === OR_FREE ? 'OpenRouter (gratuito)' : String(m).replace(/^[^/]+\//, '').replace(/:free$/, '');
+  // riserva dentro Gemini: un "flash-lite" (meno richiesto), altrimenti un altro modello stabile
+  function geminiAlt(primary) {
+    const ms = ((aiCfg.gemini && aiCfg.gemini.models) || []).filter(m => m.id !== primary && !/(preview|exp|latest|\d{3,})/.test(m.id));
+    const lite = ms.filter(m => /flash-lite/.test(m.id));
+    if (lite.length && !/lite/.test(primary)) return pickModel(lite).id;
+    if (ms.length) return pickModel(ms).id;
+    return primary !== 'gemini-2.5-flash-lite' ? 'gemini-2.5-flash-lite' : null;
   }
   const sleep = (ms, signal) => new Promise((res, rej) => {
     const t = setTimeout(res, ms);
     if (signal) signal.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('annullata', 'AbortError')); }, { once: true });
   });
-  // tentativi: modello scelto (×2), modello scelto senza schema, poi un modello alternativo
-  async function callGemini(task, signal, onStatus, reading = 'sta leggendo la mappa…') {
-    const primary = aiCfg.model || FALLBACK_MODEL;
-    const alt = alternativeModel(primary);
-    const plan = [
-      { model: primary, schema: true },
-      { model: primary, schema: true, wait: 2000 },
-      { model: primary, schema: false, wait: 3000 },
-    ];
-    if (alt) plan.push({ model: alt, schema: true, wait: 1000 }, { model: alt, schema: false, wait: 2000 });
+  // piano dei tentativi: modello scelto (×2), riserva dello stesso fornitore, poi l'altro fornitore;
+  // la risposta senza schema solo come ultima spiaggia
+  function aiPlan() {
+    const order = aiOrder(), plan = [];
+    order.forEach((p, i) => {
+      const last = i === order.length - 1, m = aiModelOf(p);
+      const alt = p === 'gemini' ? geminiAlt(m) : m !== OR_FREE ? OR_FREE : null;
+      plan.push({ p, model: m, schema: true }, { p, model: m, schema: true, wait: 2000 });
+      if (alt) plan.push({ p, model: alt, schema: true, wait: 1000 });
+      if (last) plan.push({ p, model: alt || m, schema: false, wait: 2000 });
+    });
+    return plan;
+  }
+  async function callAI(task, signal, onStatus, reading = 'sta leggendo la mappa…') {
+    const plan = aiPlan();
+    const badModel = new Set(), badProv = new Set();
     let last = null;
     const tried = [];
     for (const step of plan) {
-      if (last && last.status === 429 && step.model === primary) continue;   // quota esaurita: inutile insistere sullo stesso modello
+      if (badProv.has(step.p) || badModel.has(step.p + ':' + step.model)) continue;
       if (last) {
-        onStatus(`${last.model}: ${last.message} (${last.status}) — riprovo${step.model !== primary ? ' con ' + step.model : ''}…`);
-        await sleep(step.wait, signal);
-      } else onStatus(`${step.model} ${reading}`);
+        onStatus(`${shortModel(last.model)}: ${last.message} — riprovo${step.model !== last.model ? ' con ' + shortModel(step.model) : ''}…`);
+        await sleep(step.wait || 500, signal);
+      } else onStatus(`${shortModel(step.model)} ${reading}`);
       try {
-        return { data: await requestOnce(step.model, task, signal, step.schema), model: step.model };
+        return { ...(await requestOnce(step, task, signal)), prov: step.p };
       } catch (e) {
-        if (e instanceof GeminiError) tried.push(e);
-        if (!(e instanceof GeminiError) || !(RETRY.has(e.status) || e.status === 429)) { if (e instanceof GeminiError) e.tried = tried; throw e; }
+        if (!(e instanceof AIError)) throw e;      // annullata dall'utente
+        tried.push(e);
         last = e;
+        if ([401, 402, 403].includes(e.status)) badProv.add(step.p);                 // chiave o credito: inutile insistere
+        else if ([400, 404, 408, 429].includes(e.status)) badModel.add(step.p + ':' + step.model);   // quota e modello valgono per modello
       }
     }
+    if (!last) throw new Error('nessun servizio AI configurato');
     last.tried = tried;
     throw last;
   }
@@ -3243,7 +3407,7 @@ Scrivi in understanding ${BRIEF_SPEC}`;
   }
   async function explode() {
     if (aiBusy) { if (aiBusy.kind === 'explode') aiBusy.ctrl.abort(); return; }
-    if (!aiCfg.key) { aiSettings = true; renderAI(); return; }
+    if (!aiOn()) { aiSettings = true; renderAI(); return; }
     if (editing) finishEdit(true);
     const extra = $('#aiprompt').value.trim();
     const mid = mapId, s = aiOf(mid);
@@ -3256,7 +3420,7 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     s.error = '';
     clearGhost(); renderAI();
     try {
-      const { data, model } = await callGemini(task, aiBusy.ctrl.signal, msg => { if (aiBusy) { aiBusy.status = msg; renderAI(); } });
+      const { data, model } = await callAI(task, aiBusy.ctrl.signal, msg => { if (aiBusy) { aiBusy.status = msg; renderAI(); } });
       if (mapId !== mid) { s.error = 'richiesta interrotta: nel frattempo hai cambiato mappa'; return; }
       // la prima descrizione arriva insieme ai suggerimenti (se nel frattempo non l'hai scritta tu)
       if (needBrief && !brief && data && data.understanding) {
@@ -3266,13 +3430,12 @@ Scrivi in understanding ${BRIEF_SPEC}`;
       const items = parseSuggestions(data, cmap, emap);
       s.items = items; s.refs = new Map(); s.versioned = false;
       s.note = String((data && data.summary) || '').trim().slice(0, 400);
-      const asked = aiCfg.model || FALLBACK_MODEL;
-      if (model !== asked) s.note = `risposto da ${model} (${asked} non era disponibile)` + (s.note ? '\n' + s.note : '');
+      const asked = aiAsked();
+      if (shortModel(model) !== shortModel(asked)) s.note = `risposto da ${shortModel(model)}` + (asked === OR_FREE ? '' : ` (${shortModel(asked)} non era disponibile)`) + (s.note ? '\n' + s.note : '');
       if (!items.length) s.error = 'nessun suggerimento applicabile: prova con altre indicazioni';
     } catch (e) {
       s.error = e.name === 'AbortError' ? 'richiesta annullata'
-        : e instanceof TypeError ? 'impossibile contattare Gemini: controlla la connessione'
-        : e instanceof GeminiError ? geminiErrorText(e)
+        : e instanceof AIError ? aiErrorText(e)
         : e.message;
     } finally {
       aiBusy = null;
@@ -3281,22 +3444,23 @@ Scrivi in understanding ${BRIEF_SPEC}`;
   }
 
   // riepilogo leggibile dei tentativi: quale modello, quale errore, quante volte
-  function geminiErrorText(e) {
-    const asked = aiCfg.model || FALLBACK_MODEL;
+  function aiErrorText(e) {
+    const asked = aiAsked();
     const groups = [];
     for (const t of e.tried && e.tried.length ? e.tried : [e]) {
-      const g = groups.find(x => x.model === t.model && x.status === t.status);
-      if (g) g.n++; else groups.push({ model: t.model, status: t.status, msg: t.message, n: 1 });
+      const g = groups.find(x => x.model === t.model && x.status === t.status && x.msg === t.message);
+      if (g) g.n++; else groups.push({ model: t.model, status: t.status, msg: t.message, detail: t.detail, prov: t.prov, n: 1 });
     }
-    const lines = groups.map(g => `${g.model}${g.model === asked ? ' (scelto)' : ' (alternativo)'}: ${g.msg} · HTTP ${g.status}${g.n > 1 ? ' · ' + g.n + ' tentativi' : ''}`);
-    const many = groups.some(g => g.model !== asked);
-    const head = many ? 'nessun modello ha risposto' : e.message;
-    return [head, ...lines].join('\n') + (e.detail ? '\nGoogle: ' + e.detail : '') +
-      (RETRY.has(e.status) || e.status === 429 ? '\nho già riprovato più volte: aspetta un minuto o scegli un altro modello (⚙)' : '');
+    const lines = groups.map(g => `${shortModel(g.model)}${g.model === asked ? ' (scelto)' : ' (riserva)'}: ${g.msg}${g.status && g.status !== 200 ? ' · HTTP ' + g.status : ''}${g.n > 1 ? ' · ' + g.n + ' tentativi' : ''}`);
+    const head = groups.length > 1 ? 'nessun modello ha risposto' : e.message;
+    const offline = groups.every(g => g.status === 0);
+    return [offline ? 'impossibile contattare il servizio AI: controlla la connessione' : head, ...lines].join('\n') +
+      (e.detail ? '\n' + PROV_NAME[e.prov] + ': ' + e.detail : '') +
+      (RETRY.has(e.status) && !offline ? '\nho già riprovato più volte' + (aiOrder().length < 2 ? ': aspetta un minuto, scegli un altro modello o aggiungi OpenRouter come riserva (⚙)' : ': aspetta un minuto o scegli altri modelli (⚙)') : '');
   }
   async function regenBrief() {
     if (aiBusy) { if (aiBusy.kind === 'brief' && aiBusy.mid === mapId) aiBusy.ctrl.abort(); return; }
-    if (!aiCfg.key || !doc.nodes.length) return;
+    if (!aiOn() || !doc.nodes.length) return;
     if (editing) finishEdit(true);
     const mid = mapId, s = aiOf(mid), prev = brief;
     const task = briefTask();
@@ -3305,17 +3469,16 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     s.error = '';
     renderAI();
     try {
-      const { data, model } = await callGemini(task, aiBusy.ctrl.signal, msg => { if (aiBusy) { aiBusy.status = msg; renderAI(); } }, 'sta rileggendo la mappa…');
+      const { data, model } = await callAI(task, aiBusy.ctrl.signal, msg => { if (aiBusy) { aiBusy.status = msg; renderAI(); } }, 'sta rileggendo la mappa…');
       if (mapId !== mid) return;
       const text = cleanBrief(data && data.understanding);
-      if (!text) throw new Error('Gemini non ha restituito una descrizione, riprova');
+      if (!text) throw new Error('nessuna descrizione nella risposta, riprova');
       briefUndo = prev ? { mid, brief: prev } : null;
       setBrief(text, model);
       toast('descrizione aggiornata');
     } catch (e) {
       if (mapId === mid) s.error = e.name === 'AbortError' ? 'rigenerazione annullata'
-        : e instanceof TypeError ? 'impossibile contattare Gemini: controlla la connessione'
-        : e instanceof GeminiError ? geminiErrorText(e) : e.message;
+        : e instanceof AIError ? aiErrorText(e) : e.message;
     } finally {
       aiBusy = null;
       renderAI();
