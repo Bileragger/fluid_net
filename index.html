@@ -43,6 +43,7 @@
   /* ---------- canvas ---------- */
   #viewport {
     position: fixed; inset: 0; overflow: hidden; touch-action: none; -webkit-touch-callout: none;
+    user-select: none; -webkit-user-select: none;   /* la pressione prolungata non seleziona testo */
     background-image: radial-gradient(circle, var(--grid) 1px, transparent 1.3px);
     background-size: 24px 24px;
   }
@@ -116,6 +117,7 @@
   #empty {
     position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
     pointer-events: none; color: var(--muted); text-align: center; line-height: 1.8;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
   #empty.hidden { display: none; }
 
@@ -701,7 +703,7 @@
   // ---------- versione ----------
   // Da aumentare a ogni modifica pubblicata: compare nell'aiuto e nel logo, e chi apre
   // l'app dopo un aggiornamento vede un avviso con la nuova versione.
-  const APP_VERSION = '1.3.1';
+  const APP_VERSION = '1.3.2';
   const APP_DATE = '2026-12-16';
   const BETA = true;              // beta sperimentale: etichetta in barra e messaggio di benvenuto
   const AI_ENABLED = false;       // funzioni AI: per ora "in arrivo" (il codice di esplodi concetti resta, spento)
