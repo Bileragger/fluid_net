@@ -173,6 +173,33 @@
   #help table { border-collapse: collapse; width: 100%; font-size: 12px; }
   #help td { padding: 5px 0; vertical-align: top; border-top: 1px solid var(--grid); }
   #help .ver { margin: 14px 0 0; font-size: 11px; color: var(--muted); }
+  .lnk { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+  .betatag {
+    flex: none; height: 20px; margin: 0 2px 0 -2px; padding: 0 6px; border: 1.5px solid var(--fg); background: var(--bg); color: var(--fg);
+    font: inherit; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; cursor: pointer;
+  }
+  .betatag:hover { background: var(--fg); color: var(--bg); }
+  .betatag[hidden] { display: none; }
+  #beta {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 45;
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+  }
+  #beta.open { display: flex; }
+  #beta .card { background: var(--bg); border: 1.5px solid var(--fg); box-shadow: 6px 6px 0 var(--fg); padding: 20px 24px; max-width: 520px; width: calc(100% - 32px); font-size: 12px; line-height: 1.6; }
+  #beta h2 { font-size: 13px; font-weight: 700; margin: 0 0 12px; text-transform: uppercase; letter-spacing: .08em; display: flex; align-items: center; gap: 8px; }
+  #beta h2 .btn { margin-left: auto; width: 28px; height: 28px; }
+  #beta p { margin: 0 0 10px; }
+  #beta ul { margin: 0; padding-left: 18px; }
+  #beta li { margin-bottom: 6px; }
+  #beta a { color: inherit; }
+  #beta .row { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  #beta .row .note { flex: 1; color: var(--muted); font-size: 11px; }
+  #soon { left: auto; right: 16px; top: 16px; width: 360px; }
+  #soon .plist li { cursor: default; padding: 10px 12px; }
+  #soon .plist li:hover { background: transparent; }
+  #soon .mname { white-space: normal; font-weight: 700; }
+  #soon .mmeta { white-space: normal; font-size: 12px; line-height: 1.5; margin-top: 4px; }
+  #soon .soonnote { margin: 0; padding: 10px 12px; border-top: 1px solid var(--grid); color: var(--muted); font-size: 11px; line-height: 1.5; }
   #help td:first-child { white-space: nowrap; padding-right: 20px; color: var(--muted); }
 
   #toast {
@@ -427,7 +454,7 @@
     #tb-more .sep { width: auto; height: 1px; margin: 4px 0; }
     body.previewing #tb-more .ed, body.readonly #tb-more .ed { display: none; }
     .menu button { padding: 12px 14px; font-size: 13px; }
-    .panel, #history, #ai, #share {
+    .panel, #history, #ai, #share, #soon {
       left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); width: auto; max-width: none;
       top: calc(64px + env(safe-area-inset-top)); max-height: calc(100% - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
       box-shadow: 4px 4px 0 var(--fg);
@@ -442,6 +469,8 @@
     body.previewing #toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
     #help { align-items: flex-start; padding: calc(16px + env(safe-area-inset-top)) 0 16px; overflow-y: auto; }
     #help .card { padding: 16px; box-shadow: 4px 4px 0 var(--fg); }
+    #beta { align-items: flex-start; padding: calc(16px + env(safe-area-inset-top)) 0 16px; overflow-y: auto; }
+    #beta .card { padding: 16px; box-shadow: 4px 4px 0 var(--fg); }
     #help td:first-child { white-space: normal; padding-right: 12px; width: 42%; }
     #empty { padding: 0 24px; }
   }
@@ -463,6 +492,7 @@
 
 <div id="toolbar" class="bar">
   <span class="logo" title="FluidNet" aria-label="FluidNet"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7"/><g><path d="M9 10 16 18M23 8 16 18M16 18 8.5 24M16 18 24 23.5M9 10 23 8M8.5 24 24 23.5"/><circle cx="9" cy="10" r="2.4"/><circle cx="23" cy="8" r="2.4"/><circle cx="16" cy="18" r="3.3"/><circle cx="8.5" cy="24" r="2.4"/><circle cx="24" cy="23.5" r="2.4"/></g></svg></span>
+  <button class="betatag" id="b-beta" title="beta sperimentale: informazioni">beta</button>
   <button class="btn wide" id="b-maps" data-tip="le tue mappe  M"><svg class="icon" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span id="mapname">…</span></button>
   <div class="sep top-sep"></div>
   <div class="grp" id="tb-edit">
@@ -470,7 +500,7 @@
   <button class="btn ed" id="b-child" data-tip="concetto collegato  Tab"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="6"/><rect x="13" y="15" width="8" height="6"/><path d="M7 9v9h6"/></svg></button>
   <button class="btn ed" id="b-link" data-tip="collega selezionati  L"><svg class="icon" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
   <button class="btn ed" id="b-del" data-tip="elimina  Canc"><svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg></button>
-  <button class="btn ed" id="b-ai" data-tip="esplodi concetti (AI)  E"><svg class="icon" viewBox="0 0 24 24"><path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z"/><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"/></svg></button>
+  <button class="btn ed" id="b-ai" data-tip="funzioni AI (in arrivo)  E"><svg class="icon" viewBox="0 0 24 24"><path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z"/><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"/></svg></button>
   <div class="sep ed-sep"></div>
   <button class="btn ed" id="b-undo" data-tip="annulla  Ctrl Z"><svg class="icon" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
   <button class="btn ed" id="b-redo" data-tip="ripeti  Ctrl Shift Z"><svg class="icon" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
@@ -578,6 +608,33 @@
   <button class="btn" id="b-zin" data-tip="ingrandisci  +"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 </div>
 
+<div id="soon" class="panel">
+  <div class="head">
+    <h2>funzioni AI</h2><span class="count">in arrivo</span>
+    <button class="btn" id="b-soonclose" title="chiudi  E"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <ul class="plist">
+    <li><div class="info"><div class="mname">Esplodi concetti</div><div class="mmeta">L’AI legge la mappa e propone nuovi concetti, collegamenti ed etichette. Niente cambia senza la tua approvazione.</div></div></li>
+    <li><div class="info"><div class="mname">Auto</div><div class="mmeta">Un agente che, a intervalli regolari, lavora sulla mappa da solo: la completa, la riordina, aggiunge collegamenti.</div></div></li>
+    <li><div class="info"><div class="mname">Shape net</div><div class="mmeta">Descrivi una forma all’AI e i concetti si dispongono per comporla, senza cambiarne il contenuto.</div></div></li>
+  </ul>
+  <p class="soonnote">Le stiamo mettendo a punto: arriveranno nelle prossime versioni della beta.</p>
+</div>
+
+<div id="beta">
+  <div class="card">
+    <h2>FluidNet · beta sperimentale<button class="btn" id="b-betaclose" title="chiudi"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></h2>
+    <p>Grazie per provare FluidNet. Questa è una <b>versione beta sperimentale</b>: alcune parti possono cambiare o non funzionare come previsto.</p>
+    <ul>
+      <li><b>Le mappe restano in questo browser</b> finché non le sposti nel cloud. Esporta ogni tanto una copia delle mappe importanti (menu esporta → mappa .json).</li>
+      <li><b>Condivisione:</b> con il pulsante di condivisione accedi con la tua email e puoi lavorare su una mappa insieme ad altre persone, in tempo reale. Durante la beta il servizio può avere interruzioni.</li>
+      <li><b>Funzioni AI</b> (✦): in arrivo nelle prossime versioni.</li>
+      <li><b>Problemi e idee:</b> <span id="betafeedback"></span></li>
+    </ul>
+    <div class="row"><span class="note" id="betaver"></span><button class="tbtn primary" id="b-betaok">inizia</button></div>
+  </div>
+</div>
+
 <div id="help">
   <div class="card">
     <h2><span class="mouse">scorciatoie</span><span class="touch">gesti</span><button class="btn" id="b-helpclose"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></h2>
@@ -606,7 +663,7 @@
       <tr><td>trascina una foto</td><td>sul riquadro: aggiunge l'immagine · sul vuoto: nuovo concetto con immagine</td></tr>
       <tr><td>Ctrl/Cmd + V</td><td>incolla un'immagine nel concetto selezionato</td></tr>
       <tr><td>clic su un link</td><td>apre il link in una nuova scheda</td></tr>
-      <tr><td>E</td><td>esplodi concetti: suggerimenti AI (Gemini o OpenRouter) da approvare uno per uno</td></tr>
+      <tr><td>E</td><td>funzioni AI: in arrivo</td></tr>
       <tr><td>M</td><td>elenco delle mappe</td></tr>
       <tr><td>H</td><td>cronologia: versioni automatiche e salvate, anteprima e ripristino</td></tr>
       <tr><td>C</td><td>condivisione: accesso, mappe nel cloud, inviti, chi è online</td></tr>
@@ -620,7 +677,7 @@
       <tr><td>Ctrl/Cmd + S</td><td>salva .json</td></tr>
       <tr><td>F &nbsp; T &nbsp; Esc</td><td>adatta vista &nbsp; inverti tema &nbsp; deseleziona</td></tr>
     </table>
-    <p class="ver" id="appver"></p>
+    <p class="ver" id="appver"><span></span> · <button class="lnk" id="b-betainfo">informazioni sulla beta</button></p>
   </div>
 </div>
 
@@ -635,8 +692,12 @@
   // ---------- versione ----------
   // Da aumentare a ogni modifica pubblicata: compare nell'aiuto e nel logo, e chi apre
   // l'app dopo un aggiornamento vede un avviso con la nuova versione.
-  const APP_VERSION = '1.1.0';
-  const APP_DATE = '2026-12-15';
+  const APP_VERSION = '1.2.0';
+  const APP_DATE = '2026-12-16';
+  const BETA = true;              // beta sperimentale: etichetta in barra e messaggio di benvenuto
+  const AI_ENABLED = false;       // funzioni AI: per ora "in arrivo" (il codice di esplodi concetti resta, spento)
+  const FEEDBACK_EMAIL = 'bileragger@gmail.com';      // indirizzo per le segnalazioni dei tester; vuoto = "scrivi a chi ti ha invitato"
+
 
   // ---------- state ----------
   const LEGACY = 'mappa-concettuale.v1';
@@ -2418,12 +2479,35 @@
 
   {
     const d = new Date(APP_DATE + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
-    $('#appver').textContent = `FluidNet ${APP_VERSION} · ${d}`;
-    $('.logo').title = `FluidNet ${APP_VERSION}`;
+    $('#appver').firstChild.textContent = `FluidNet ${APP_VERSION}${BETA ? ' beta' : ''} · ${d}`;
+    $('.logo').title = `FluidNet ${APP_VERSION}${BETA ? ' beta' : ''}`;
     let seen = null;
     try { seen = localStorage.getItem('fluidnet.version'); localStorage.setItem('fluidnet.version', APP_VERSION); } catch (_) {}
     if (seen && seen !== APP_VERSION) setTimeout(() => toast(`FluidNet aggiornata alla versione ${APP_VERSION}`), 800);
   }
+
+  // ---------- beta ----------
+  function toggleBeta(open) {
+    $('#beta').classList.toggle('open', open);
+    if (!open) { try { localStorage.setItem('fluidnet.beta-seen', '1'); } catch (_) {} }
+  }
+  $('#b-beta').hidden = !BETA;
+  $('#betaver').textContent = `versione ${APP_VERSION}`;
+  {
+    const fb = $('#betafeedback'), tail = ', indicando la versione e, se puoi, cosa stavi facendo.';
+    if (FEEDBACK_EMAIL) {
+      const a = document.createElement('a');
+      a.href = 'mailto:' + FEEDBACK_EMAIL + '?subject=' + encodeURIComponent('FluidNet beta ' + APP_VERSION);
+      a.textContent = FEEDBACK_EMAIL;
+      fb.append('scrivi a ', a, tail);
+    } else fb.textContent = 'segnalali a chi ti ha invitato al test' + tail;
+  }
+  $('#b-beta').onclick = () => toggleBeta(true);
+  $('#b-betainfo').onclick = () => { toggleHelp(false); toggleBeta(true); };
+  $('#b-betaclose').onclick = $('#b-betaok').onclick = () => toggleBeta(false);
+  $('#beta').addEventListener('pointerdown', e => { if (e.target.id === 'beta') toggleBeta(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && $('#beta').classList.contains('open')) { e.stopPropagation(); toggleBeta(false); } }, true);
+  try { if (BETA && !localStorage.getItem('fluidnet.beta-seen')) toggleBeta(true); } catch (_) {}
 
   $('#b-add').onclick = newAtCenter;
   $('#b-child').onclick = () => { if (sel.nodes.size === 1) addChild([...sel.nodes][0]); };
@@ -2628,7 +2712,16 @@ Scrivi in understanding ${BRIEF_SPEC}`;
   const cleanBrief = t => String(t || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000);
   let briefUndo = null;        // { mid, brief }: la descrizione prima dell'ultima rigenerazione
 
-  function toggleAI(open = !aiEl.classList.contains('open')) {
+  const soonEl = $('#soon');
+  function toggleSoon(open = !soonEl.classList.contains('open')) {
+    if (open) { toggleHistory(false); toggleShare(false); }
+    soonEl.classList.toggle('open', open);
+    $('#b-ai').classList.toggle('on', open);
+  }
+  $('#b-soonclose').onclick = () => toggleSoon(false);
+  function toggleAI(open) {
+    if (!AI_ENABLED) return toggleSoon(open);
+    if (open === undefined) open = !aiEl.classList.contains('open');
     if (open && previewing) return;
     if (open) { toggleHistory(false); toggleShare(false); }
     aiEl.classList.toggle('open', open);
