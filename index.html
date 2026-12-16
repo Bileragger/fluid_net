@@ -214,6 +214,14 @@
 
   /* ---------- elenco mappe ---------- */
   .btn.wide { width: auto; gap: 8px; padding: 0 10px 0 8px; }
+  .where { display: inline-flex; flex: none; }
+  .where svg.icon { width: 15px; height: 15px; }
+  .plist li > .where { align-self: flex-start; margin: 2px 6px 0 0; }
+  .plist li > .where.local { color: var(--muted); }
+  #b-maps .caret { width: 12px; height: 12px; margin-left: -2px; opacity: .6; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 12px; border-top: 1px solid var(--grid); font-size: 11px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend svg.icon { width: 13px; height: 13px; }
   #mapname { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
   .panel {
     position: fixed; top: 68px; left: 16px; width: 330px; max-width: calc(100% - 32px); max-height: calc(100% - 100px);
@@ -493,7 +501,7 @@
 <div id="toolbar" class="bar">
   <span class="logo" title="FluidNet" aria-label="FluidNet"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7"/><g><path d="M9 10 16 18M23 8 16 18M16 18 8.5 24M16 18 24 23.5M9 10 23 8M8.5 24 24 23.5"/><circle cx="9" cy="10" r="2.4"/><circle cx="23" cy="8" r="2.4"/><circle cx="16" cy="18" r="3.3"/><circle cx="8.5" cy="24" r="2.4"/><circle cx="24" cy="23.5" r="2.4"/></g></svg></span>
   <button class="betatag" id="b-beta" title="beta sperimentale: informazioni">beta</button>
-  <button class="btn wide" id="b-maps" data-tip="le tue mappe  M"><svg class="icon" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span id="mapname">…</span></button>
+  <button class="btn wide" id="b-maps" data-tip="le tue mappe  M"><span class="where" id="mapwhere"></span><span id="mapname">…</span><svg class="icon caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
   <div class="sep top-sep"></div>
   <div class="grp" id="tb-edit">
   <button class="btn ed" id="b-add" data-tip="nuovo concetto  N"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -536,6 +544,7 @@
   </div>
   <input id="mapsearch" class="field" type="search" placeholder="cerca per titolo o concetto…" autocomplete="off" spellcheck="false">
   <ul id="maplist" class="plist"></ul>
+  <div class="legend" id="maplegend"></div>
 </div>
 
 <div id="share" class="panel">
@@ -692,11 +701,23 @@
   // ---------- versione ----------
   // Da aumentare a ogni modifica pubblicata: compare nell'aiuto e nel logo, e chi apre
   // l'app dopo un aggiornamento vede un avviso con la nuova versione.
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.3.0';
   const APP_DATE = '2026-12-16';
   const BETA = true;              // beta sperimentale: etichetta in barra e messaggio di benvenuto
   const AI_ENABLED = false;       // funzioni AI: per ora "in arrivo" (il codice di esplodi concetti resta, spento)
-  const FEEDBACK_EMAIL = 'bileragger@gmail.com';      // indirizzo per le segnalazioni dei tester; vuoto = "scrivi a chi ti ha invitato"
+  const FEEDBACK_EMAIL = 'bileragger@gmail.com';
+
+  // dove sta una mappa: solo su questo dispositivo, nel cloud (tua) o condivisa con te
+  const ICON_WHERE = {
+    local: '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M1.5 20h21"/></svg>',
+    cloud: '<svg class="icon" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>',
+    shared: '<svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  };
+  function whereOf(m) {
+    if (!m || !m.cloud) return { k: 'local', title: 'solo su questo dispositivo' };
+    if (m.cloud.role === 'owner') return { k: 'cloud', title: 'nel cloud' + (m.pending ? ' · modifiche ancora da inviare' : '') };
+    return { k: 'shared', title: 'condivisa con te da ' + (m.cloud.owner || '?') + (m.cloud.role === 'viewer' ? ' · sola lettura' : '') };
+  }      // indirizzo per le segnalazioni dei tester; vuoto = "scrivi a chi ti ha invitato"
 
 
   // ---------- state ----------
@@ -2538,6 +2559,9 @@
   function refreshMapUI() {
     const t = titleOf(index.get(mapId));
     $('#mapname').textContent = t;
+    const w = whereOf(index.get(mapId));
+    $('#mapwhere').innerHTML = ICON_WHERE[w.k]; $('#mapwhere').className = 'where ' + w.k;
+    $('#b-maps').dataset.tip = w.title + '  ·  le tue mappe  M';
     document.title = t + ' — FluidNet';
     document.body.classList.toggle('readonly', readOnly());
     renderMapList();
@@ -2561,12 +2585,14 @@
     const all = sortedMaps();
     const list = all.filter(m => !q || titleOf(m).toLowerCase().includes(q) || m.search.includes(q));
     $('#mapcount').textContent = all.length;
+    $('#maplegend').innerHTML = `<span>${ICON_WHERE.local}solo qui</span><span>${ICON_WHERE.cloud}nel cloud</span><span>${ICON_WHERE.shared}condivisa con te</span>`;
     mapList.textContent = '';
     for (const m of list) {
       const li = document.createElement('li');
       li.dataset.id = m.id;
       if (m.id === mapId) li.classList.add('cur');
-      li.innerHTML = `<div class="info"><div class="mname"></div><div class="mmeta"></div></div>
+      const w = whereOf(m);
+      li.innerHTML = `<span class="where ${w.k}" title="${w.title.replace(/"/g, '&quot;')}">${ICON_WHERE[w.k]}</span><div class="info"><div class="mname"></div><div class="mmeta"></div></div>
         <div class="act"><button class="btn" data-act="rename" title="rinomina">${ICON_EDIT}</button><button class="btn" data-act="del" title="elimina">${ICON_DEL}</button></div>`;
       const nm = li.querySelector('.mname');
       nm.textContent = titleOf(m);
@@ -2574,11 +2600,12 @@
       const meta = li.querySelector('.mmeta');
       meta.textContent = `${m.count} concett${m.count === 1 ? 'o' : 'i'} · ${fmtDate(m.updated)}`;
       if (m.cloud) {
-        const tag = document.createElement('span');
-        tag.className = 'tag';
-        tag.textContent = m.cloud.role === 'owner' ? 'cloud' : m.cloud.role === 'editor' ? 'condivisa' : 'sola lettura';
-        tag.title = m.cloud.role === 'owner' ? 'nel cloud, tua' : 'condivisa con te da ' + (m.cloud.owner || '?');
-        meta.prepend(tag);
+        if (m.cloud.role !== 'owner') meta.textContent = 'da ' + (m.cloud.owner || '?') + ' · ' + meta.textContent;
+        if (m.cloud.role === 'viewer') {
+          const tag = document.createElement('span');
+          tag.className = 'tag'; tag.textContent = 'sola lettura';
+          meta.prepend(tag);
+        }
         if (m.cloud.role !== 'owner') li.querySelector('[data-act="del"]').title = 'esci dalla condivisione';
         if (m.cloud.role === 'viewer') li.querySelector('[data-act="rename"]').remove();
       }
