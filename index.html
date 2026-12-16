@@ -496,7 +496,7 @@
   <div id="marquee"></div>
 </div>
 
-<div id="empty"><span class="mouse">doppio clic per creare un concetto<br>trascina dai punti sul bordo per collegare<br>trascina una foto per creare un concetto con immagine</span><span class="touch">doppio tocco per creare un concetto<br>tocca un concetto e trascina dai punti sul bordo per collegare<br>due dita per lo zoom</span></div>
+<div id="empty"><span class="mouse">doppio clic per creare un concetto<br>trascina dai punti sul bordo per collegare<br>trascina una foto per creare un concetto con immagine</span><span class="touch">tieni premuto sul vuoto per creare un concetto<br>tocca un concetto e trascina dai punti sul bordo per collegare<br>due dita per lo zoom</span></div>
 
 <div id="toolbar" class="bar">
   <span class="logo" title="FluidNet" aria-label="FluidNet"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7"/><g><path d="M9 10 16 18M23 8 16 18M16 18 8.5 24M16 18 24 23.5M9 10 23 8M8.5 24 24 23.5"/><circle cx="9" cy="10" r="2.4"/><circle cx="23" cy="8" r="2.4"/><circle cx="16" cy="18" r="3.3"/><circle cx="8.5" cy="24" r="2.4"/><circle cx="24" cy="23.5" r="2.4"/></g></svg></span>
@@ -648,7 +648,7 @@
   <div class="card">
     <h2><span class="mouse">scorciatoie</span><span class="touch">gesti</span><button class="btn" id="b-helpclose"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></h2>
     <table class="touch">
-      <tr><td>doppio tocco sul vuoto</td><td>nuovo concetto</td></tr>
+      <tr><td>tieni premuto sul vuoto</td><td>nuovo concetto</td></tr>
       <tr><td>doppio tocco su riquadro</td><td>modifica testo</td></tr>
       <tr><td>doppio tocco su linea</td><td>aggiungi / modifica relazione</td></tr>
       <tr><td>tocca un riquadro</td><td>selezionalo: compaiono i punti sul bordo</td></tr>
@@ -701,7 +701,7 @@
   // ---------- versione ----------
   // Da aumentare a ogni modifica pubblicata: compare nell'aiuto e nel logo, e chi apre
   // l'app dopo un aggiornamento vede un avviso con la nuova versione.
-  const APP_VERSION = '1.3.0';
+  const APP_VERSION = '1.3.1';
   const APP_DATE = '2026-12-16';
   const BETA = true;              // beta sperimentale: etichetta in barra e messaggio di benvenuto
   const AI_ENABLED = false;       // funzioni AI: per ora "in arrivo" (il codice di esplodi concetti resta, spento)
@@ -2197,8 +2197,9 @@
     if (ev.button === 0) {
       const key = handle || link ? null : nodeEl ? 'n:' + nodeEl.dataset.id : edgeEl ? 'e:' + edgeEl.dataset.edge : 'bg';
       const now = performance.now();
-      if (key && lastDown && lastDown.key === key && now - lastDown.t < 400 &&
-          Math.hypot(ev.clientX - lastDown.x, ev.clientY - lastDown.y) < 6 && !ev.shiftKey) {
+      const touch = ev.pointerType === 'touch';   // col dito il secondo tocco cade più lontano e più tardi
+      if (key && lastDown && lastDown.key === key && now - lastDown.t < (touch ? 500 : 400) &&
+          Math.hypot(ev.clientX - lastDown.x, ev.clientY - lastDown.y) < (touch ? 30 : 6) && !ev.shiftKey) {
         lastDown = null; drag = null;
         ev.preventDefault();
         setTimeout(() => handleDouble(key, p), 0);
@@ -2244,6 +2245,16 @@
       clearSel();
       drag = { type: 'pan', sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y };
       vp.classList.add('panning');
+      if (ev.pointerType === 'touch') {   // pressione prolungata sul vuoto: nuovo concetto
+        const d = drag;
+        press = setTimeout(() => {
+          press = null;
+          if (drag !== d || Math.hypot(view.x - d.vx, view.y - d.vy) >= 8) return;
+          drag = null; lastDown = null; vp.classList.remove('panning');
+          if (navigator.vibrate) navigator.vibrate(12);
+          addNodeAt(p.x, p.y);
+        }, 500);
+      }
     }
     updateSel();
     if (drag) vp.setPointerCapture(ev.pointerId);
@@ -2261,6 +2272,7 @@
       view.k = k; view.x = mx - drag.wx * k; view.y = my - drag.wy * k;
       applyView();
     } else if (drag.type === 'pan') {
+      if (press && Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) >= 8) cancelPress();
       view.x = drag.vx + ev.clientX - drag.sx;
       view.y = drag.vy + ev.clientY - drag.sy;
       applyView();
