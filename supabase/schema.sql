@@ -109,3 +109,43 @@ create policy "realtime: inviare" on realtime.messages for insert to authenticat
       or (realtime.messages.extension = 'presence' and public.map_role(substr(realtime.topic(), 5)) is not null)
     )
   );
+
+-- ---------- inviti via email (funzione "invite", vedi SUPABASE.md) ----------
+-- registro degli inviti spediti: serve solo a limitare la frequenza, nessuno lo legge dall'app
+create table if not exists public.invite_log (
+  inviter uuid not null,
+  map_id  text not null,
+  email   text not null,
+  at      timestamptz not null default now()
+);
+create index if not exists invite_log_inviter on public.invite_log (inviter, at);
+alter table public.invite_log enable row level security;
+revoke all on public.invite_log from public, anon, authenticated;
+
+-- chiamata dalla funzione "invite" con i permessi di chi invita: controlla e annota l'invito.
+-- Ammesso solo al proprietario della mappa, verso indirizzi già aggiunti alla condivisione,
+-- non più di uno ogni 2 minuti per la stessa persona e 30 all'ora in tutto.
+create or replace function public.claim_invite(mid text, em text)
+returns table (map_name text, role text, inviter text)
+language plpgsql volatile security definer set search_path = public as $$
+declare r text;
+begin
+  if auth.uid() is null or public.map_role(mid) is distinct from 'owner' then
+    raise exception 'invito non ammesso';
+  end if;
+  select m.role into r from map_members m where m.map_id = mid and m.email = lower(em);
+  if r is null then raise exception 'invito non ammesso'; end if;
+  if exists (select 1 from invite_log l where l.inviter = auth.uid() and l.map_id = mid
+             and l.email = lower(em) and l.at > now() - interval '2 minutes') then
+    raise exception 'invito troppo presto';
+  end if;
+  if (select count(*) from invite_log l where l.inviter = auth.uid() and l.at > now() - interval '1 hour') >= 30 then
+    raise exception 'troppi inviti';
+  end if;
+  delete from invite_log l where l.at < now() - interval '1 day';
+  insert into invite_log (inviter, map_id, email) values (auth.uid(), mid, lower(em));
+  return query select coalesce(nullif(m.name, ''), 'senza titolo'), r, m.owner_email from maps m where m.id = mid;
+end
+$$;
+revoke all on function public.claim_invite(text, text) from public, anon;
+grant execute on function public.claim_invite(text, text) to authenticated;

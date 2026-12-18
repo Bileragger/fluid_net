@@ -151,12 +151,50 @@ Il repository git locale è già pronto, con un primo commit.
 
 ### Le email d'invito
 
-Supabase non avvisa chi inviti. Quando premi **invita**, l'app apre il tuo programma di posta
-con un messaggio già scritto: link dell'app, indirizzo con cui accedere e istruzioni. Devi
-solo premere **Invia**. Accanto a ogni persona nell'elenco c'è la busta per rimandarlo.
+Quando premi **invita**, l'app chiede a Supabase di spedire l'email d'invito (sezione 6).
+Finché la sezione 6 non è fatta, l'app apre invece il tuo programma di posta con un
+messaggio già scritto: link dell'app, indirizzo con cui accedere e istruzioni; devi solo
+premere **Invia**. Accanto a ogni persona nell'elenco c'è la busta per rimandare l'invito.
 
 L'app Mac (`macos/build.sh`) usa lo stesso `index.html`: ricompilala dopo aver inserito
 `CLOUD_CONFIG` e anche lei potrà accedere alle mappe condivise.
+
+## 6. Inviti automatici (facoltativo)
+
+Con questa parte, chi inviti riceve l'email subito, senza passare dal tuo programma di posta.
+L'invio lo fa una piccola funzione su Supabase (`supabase/functions/invite/index.ts`) usando
+lo stesso server di posta della sezione 3. Serve averla completata.
+
+1. **Aggiorna il database.** Riesegui `supabase/schema.sql` nel **SQL Editor**: aggiunge il
+   controllo degli inviti (`claim_invite`) e il registro che ne limita la frequenza.
+2. **Crea la funzione.** In Supabase vai su **Edge Functions → Deploy a new function →
+   Via Editor**. Chiamala esattamente `invite`, cancella il codice di esempio, incolla tutto il
+   contenuto di `supabase/functions/invite/index.ts` e premi **Deploy function**.
+3. **Disattiva il controllo JWT di Supabase.** Nella pagina della funzione, in **Details** (o
+   **Settings**), spegni **Verify JWT** (o **Enforce JWT verification**) e salva. La funzione
+   controlla da sola chi la chiama; con il controllo acceso le nuove chiavi *publishable* possono
+   venire rifiutate.
+4. **Inserisci i dati del server di posta.** In **Edge Functions → Secrets** aggiungi:
+
+   | nome | valore |
+   |---|---|
+   | `SMTP_HOST` | lo stesso della sezione 3 (es. `smtp.gmail.com`) |
+   | `SMTP_PORT` | `465` (la porta 587 non è utilizzabile dalle funzioni Supabase) |
+   | `SMTP_USER` | lo stesso username della sezione 3 |
+   | `SMTP_PASS` | la stessa password (per Gmail: la password per le app) |
+   | `SMTP_FROM` | facoltativo: l'indirizzo mittente, se diverso da `SMTP_USER` (con Brevo serve: il mittente verificato) |
+   | `APP_URL` | `https://bileragger.github.io/fluid_net/` |
+
+5. **Prova.** Ricarica l'app, apri una mappa nel cloud, premi **C** e invita un indirizzo tuo
+   diverso. Deve comparire *invito inviato a …* e l'email deve arrivare (controlla lo spam).
+   Se invece si apre il programma di posta, la funzione non risponde: in **Edge Functions →
+   invite → Logs** trovi il motivo.
+
+**Come funziona.** L'email parte a nome di **FluidNet** dal tuo indirizzo; se chi la riceve
+risponde, la risposta va a chi ha invitato. Il database controlla ogni invito: solo il
+proprietario della mappa può farlo, solo verso indirizzi già aggiunti alla condivisione, non più
+di uno ogni 2 minuti per la stessa persona e non più di 30 all'ora. La funzione agisce con i
+permessi di chi invita: non serve, e non va mai inserita, la chiave `service_role`.
 
 ## Come si usa
 
