@@ -576,6 +576,10 @@
     <button class="btn" id="b-aiclose" title="chiudi  E"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
   <div id="aisetup" class="aibox" hidden>
+    <div class="prov" id="aiollama" hidden><b>Ollama</b> <span class="note">sul tuo computer, nessuna chiave</span>
+      <label>indirizzo<input id="aiolurl" class="field" placeholder="http://localhost:11434" autocomplete="off" spellcheck="false"></label>
+      <label>modello<select id="aiolmodel" class="field"><option value="">— avvia Ollama, poi premi “cerca” —</option></select></label>
+      <div class="row"><button class="tbtn" id="aiolscan">cerca modelli</button><span class="note" id="aiolmsg"></span></div></div>
     <p>Per i suggerimenti serve almeno una chiave: <b>Gemini</b> (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>) o <b>OpenRouter</b> (<a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">openrouter.ai/keys</a>, anche con modelli gratuiti). Con entrambe, se il primo non risponde si passa all’altro.</p>
     <div class="prov"><b>Gemini</b>
       <label>chiave API<input id="aikey" class="field" type="password" placeholder="incolla qui la chiave Gemini" autocomplete="off" spellcheck="false"></label>
@@ -583,9 +587,9 @@
     <div class="prov"><b>OpenRouter</b>
       <label>chiave API<input id="aiorkey" class="field" type="password" placeholder="sk-or-…" autocomplete="off" spellcheck="false"></label>
       <label>modello<select id="aiormodel" class="field"></select></label></div>
-    <label>usa per primo<select id="aiprimary" class="field"><option value="gemini">Gemini</option><option value="openrouter">OpenRouter</option></select></label>
+    <label>usa per primo<select id="aiprimary" class="field"><option value="ollama" hidden>Ollama</option><option value="gemini">Gemini</option><option value="openrouter">OpenRouter</option></select></label>
     <div class="row"><button class="tbtn primary" id="aikeysave">salva</button><button class="tbtn" id="aikeydel">rimuovi chiavi</button><span class="note" id="aikeymsg"></span></div>
-    <p class="note">Le chiavi restano solo in questo browser. Quando chiedi suggerimenti, il testo della mappa (non le foto) viene inviato al servizio scelto: Google, oppure OpenRouter, che lo passa al fornitore del modello.</p>
+    <p class="note">Le chiavi restano solo in questo browser. Quando chiedi suggerimenti, il testo della mappa (non le foto) viene inviato al servizio scelto: Google, oppure OpenRouter, che lo passa al fornitore del modello. Con Ollama resta sul tuo computer.</p>
   </div>
   <div id="aibrief" class="aibox" hidden>
     <div class="row">
@@ -703,10 +707,13 @@
   // ---------- versione ----------
   // Da aumentare a ogni modifica pubblicata: compare nell'aiuto e nel logo, e chi apre
   // l'app dopo un aggiornamento vede un avviso con la nuova versione.
-  const APP_VERSION = '1.4.0';
+  const APP_VERSION = '1.5.0';
   const APP_DATE = '2026-12-18';
   const BETA = true;              // beta sperimentale: etichetta in barra e messaggio di benvenuto
-  const AI_ENABLED = false;       // funzioni AI: per ora "in arrivo" (il codice di esplodi concetti resta, spento)
+  // funzioni AI: per tutti "in arrivo"; attive solo nella copia aperta da questo computer
+  // (http://localhost…), dove possono usare Ollama
+  const AI_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  const AI_ENABLED = AI_LOCAL;
   const FEEDBACK_EMAIL = 'bileragger@gmail.com';
 
   // dove sta una mappa: solo su questo dispositivo, nel cloud (tua) o condivisa con te
@@ -2712,6 +2719,8 @@
   const FALLBACK_MODEL = 'gemini-2.5-flash';
   const OPENROUTER = 'https://openrouter.ai/api/v1';
   const OR_FREE = 'openrouter/free';   // router di OpenRouter: sceglie un modello gratuito disponibile
+  const OLLAMA = 'http://localhost:11434';
+  const OLLAMA_TIMEOUT = 300000;       // modello locale: il primo avvio e i modelli grandi sono lenti
   const aiEl = $('#ai'), aiList = $('#ailist');
   let aiCfg = (() => { try { return JSON.parse(localStorage.getItem(AI_STORE)) || {}; } catch (_) { return {}; } })();
   if (aiCfg.key && !aiCfg.gemini)   // impostazioni della versione con solo Gemini
@@ -3214,7 +3223,14 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     gsel.innerHTML = gm.map(m => `<option value="${esc(m.id)}">${esc(m.label)}${m.label !== m.id ? ' — ' + esc(m.id) : ''}</option>`).join('');
     gsel.value = g.model || pickModel(gm).id;
     fillORModels(o.models || orModels);
-    $('#aiprimary').value = aiCfg.primary || 'gemini';
+    const ol = aiCfg.ollama || {};
+    $('#aiollama').hidden = !AI_LOCAL;
+    $('#aiprimary').querySelector('[value=ollama]').hidden = !AI_LOCAL;
+    $('#aiolurl').value = ol.url || OLLAMA;
+    $('#aiolmsg').textContent = '';
+    fillOllamaModels(ol.models || [], ol.model || '');
+    $('#aiprimary').value = aiCfg.primary || (AI_LOCAL ? 'ollama' : 'gemini');
+    if (AI_LOCAL && !(ol.models && ol.models.length)) scanOllama(true);
     if (!o.models && !orModels) loadORModels().then(ms => { if (ms && !$('#aisetup').hidden) fillORModels(ms); }).catch(() => {});
   }
   function fillORModels(ms) {
@@ -3228,6 +3244,34 @@ Scrivi in understanding ${BRIEF_SPEC}`;
       (cur !== OR_FREE && !list.some(m => m.id === cur) ? opt({ id: cur, label: cur }) : '');
     sel.value = cur;
   }
+  function fillOllamaModels(ms, cur) {
+    const sel = $('#aiolmodel');
+    cur = cur || sel.value;
+    if (!ms.length) { sel.innerHTML = '<option value="">— avvia Ollama, poi premi “cerca” —</option>'; return; }
+    sel.innerHTML = ms.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+    sel.value = ms.includes(cur) ? cur : ms[0];
+  }
+  // modelli scaricati in Ollama (GET /api/tags)
+  async function ollamaModels(url) {
+    let res;
+    try { res = await fetch(url.replace(/\/+$/, '') + '/api/tags'); }
+    catch (_) { throw new Error('Ollama non risponde: è avviato? (ollama serve)'); }
+    if (res.status === 403) throw new Error('Ollama rifiuta questa pagina: vedi OLLAMA_ORIGINS');
+    if (!res.ok) throw new Error('Ollama: errore ' + res.status);
+    const j = await res.json().catch(() => null);
+    return ((j && j.models) || []).map(m => m.name || m.model).filter(n => n && !/embed/i.test(n)).sort();
+  }
+  async function scanOllama(quiet) {
+    const msg = $('#aiolmsg');
+    if (!quiet) msg.textContent = 'cerco…';
+    try {
+      const ms = await ollamaModels($('#aiolurl').value.trim() || OLLAMA);
+      fillOllamaModels(ms);
+      msg.textContent = ms.length ? ms.length + ' modell' + (ms.length === 1 ? 'o' : 'i') : 'nessun modello: scaricane uno con “ollama pull gemma3”';
+      return ms;
+    } catch (e) { if (!quiet) msg.textContent = e.message; return null; }
+  }
+  $('#aiolscan').onclick = () => scanOllama(false);
   // elenco pubblico dei modelli OpenRouter: solo quelli che sanno rispondere in JSON
   let orModels = null;
   async function loadORModels() {
@@ -3271,10 +3315,17 @@ Scrivi in understanding ${BRIEF_SPEC}`;
   }
   $('#aikeysave').onclick = async () => {
     const gkey = $('#aikey').value.trim(), okey = $('#aiorkey').value.trim();
+    const omodel = AI_LOCAL ? $('#aiolmodel').value : '', ourl = ($('#aiolurl').value.trim() || OLLAMA).replace(/\/+$/, '');
     const msg = $('#aikeymsg');
-    if (!gkey && !okey) { msg.textContent = 'inserisci almeno una chiave'; return; }
-    msg.textContent = 'verifico le chiavi…';
-    const next = { briefClosed: aiCfg.briefClosed, primary: $('#aiprimary').value, gemini: null, openrouter: null };
+    if (!gkey && !okey && !omodel) { msg.textContent = AI_LOCAL ? 'scegli un modello Ollama o inserisci una chiave' : 'inserisci almeno una chiave'; return; }
+    msg.textContent = 'verifico…';
+    const next = { briefClosed: aiCfg.briefClosed, primary: $('#aiprimary').value, gemini: null, openrouter: null, ollama: null };
+    if (omodel) {
+      let ms;
+      try { ms = await ollamaModels(ourl); } catch (e) { msg.textContent = e.message; return; }
+      if (!ms.includes(omodel)) { msg.textContent = 'Ollama: modello ' + omodel + ' non trovato'; return; }
+      next.ollama = { url: ourl, model: omodel, models: ms };
+    }
     if (gkey) {
       const old = aiCfg.gemini || {};
       try {
@@ -3292,7 +3343,7 @@ Scrivi in understanding ${BRIEF_SPEC}`;
       catch (e) { if (e.status) { msg.textContent = 'OpenRouter: ' + e.message; return; } }
       next.openrouter = { key: okey, models: (aiCfg.openrouter && aiCfg.openrouter.models) || orModels, model: $('#aiormodel').value || OR_FREE };
     }
-    if (!next[next.primary]) next.primary = next.gemini ? 'gemini' : 'openrouter';
+    if (!next[next.primary]) next.primary = next.ollama ? 'ollama' : next.gemini ? 'gemini' : 'openrouter';
     aiCfg = next;
     saveAiCfg();
     aiSettings = false;
@@ -3302,19 +3353,23 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     const order = aiOrder();
     toast('AI pronta · ' + aiModelOf(order[0]) + (order[1] ? ' · riserva: ' + aiModelOf(order[1]) : ''));
   };
-  $('#aikeydel').onclick = () => { aiCfg = { briefClosed: aiCfg.briefClosed }; saveAiCfg(); aiSettings = true; $('#aisetup').hidden = true; renderAI(); toast('chiavi rimosse'); };
+  $('#aikeydel').onclick = () => { aiCfg = { briefClosed: aiCfg.briefClosed, ollama: aiCfg.ollama && { url: aiCfg.ollama.url } }; saveAiCfg(); aiSettings = true; $('#aisetup').hidden = true; renderAI(); toast('chiavi rimosse'); };
   $('#aimodel').onchange = e => { if (aiCfg.gemini && aiCfg.gemini.key) { aiCfg.gemini.model = e.target.value; saveAiCfg(); } };
   $('#aiormodel').onchange = e => { if (aiCfg.openrouter && aiCfg.openrouter.key) { aiCfg.openrouter.model = e.target.value; saveAiCfg(); } };
-  $('#aiprimary').onchange = e => { if (aiCfg[e.target.value] && aiCfg[e.target.value].key) { aiCfg.primary = e.target.value; saveAiCfg(); } };
+  $('#aiolmodel').onchange = e => { if (aiCfg.ollama && aiCfg.ollama.model) { aiCfg.ollama.model = e.target.value; saveAiCfg(); } };
+  $('#aiprimary').onchange = e => { if (aiCfg[e.target.value] && (aiCfg[e.target.value].key || aiCfg[e.target.value].model && e.target.value === 'ollama')) { aiCfg.primary = e.target.value; saveAiCfg(); } };
   for (const id of ['#aikey', '#aiorkey']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#aikeysave').click(); } });
 
   // --- richiesta al servizio AI ---
-  const PROV_NAME = { gemini: 'Gemini', openrouter: 'OpenRouter' };
+  const PROV_NAME = { gemini: 'Gemini', openrouter: 'OpenRouter', ollama: 'Ollama' };
   function apiError(prov, status, j) {
     const m = (j && j.error && j.error.message) || '';
     const P = PROV_NAME[prov];
-    if (status === 0) return 'servizio non raggiungibile';
-    if (status === 408) return 'nessuna risposta entro ' + AI_TIMEOUT / 1000 + ' secondi';
+    if (status === 0) return prov === 'ollama' ? 'Ollama non risponde: è avviato? (ollama serve)' : 'servizio non raggiungibile';
+    if (status === 408) return 'nessuna risposta entro ' + (prov === 'ollama' ? OLLAMA_TIMEOUT : AI_TIMEOUT) / 1000 + ' secondi';
+    if (prov === 'ollama' && status === 403) return 'Ollama rifiuta questa pagina: vedi OLLAMA_ORIGINS';
+    if (prov === 'ollama' && status === 404) return 'modello non trovato in Ollama: scaricalo con “ollama pull”';
+    if (prov === 'ollama' && status >= 500) return 'Ollama: ' + (m || 'errore ' + status);
     if (status === 400 && /api key/i.test(m)) return 'chiave API non valida';
     if (status === 401) return 'chiave API non valida';
     if (status === 402) return 'credito OpenRouter esaurito: scegli un modello gratuito';
@@ -3462,15 +3517,39 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     if (!out) throw new AIError('openrouter', used, 200, null, ch.finish_reason === 'length' ? 'risposta troppo lunga' : 'risposta vuota (' + (ch.finish_reason || '?') + ')');
     try { return { data: parseJSON(out), model: used }; } catch (e) { throw new AIError('openrouter', used, 200, null, e.message); }
   }
+  // Ollama locale: API nativa /api/chat, con lo schema JSON in "format"
+  async function requestOllama(model, task, signal, schema, think = true) {
+    const body = {
+      model, stream: false,
+      messages: [
+        { role: 'system', content: schema ? task.system : task.system + '\n\nRispondi solo con un oggetto JSON di questa forma: ' + task.hint },
+        { role: 'user', content: task.text },
+      ],
+      format: schema ? toJSONSchema(task.schema) : 'json',
+      options: { temperature: 0.7, num_ctx: 16384 },
+    };
+    if (think) body.think = false;   // modelli che ragionano: risposta diretta, molto più rapida
+    const res = await fetch(aiCfg.ollama.url + '/api/chat', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await res.json().catch(() => null);
+    const em = j && (typeof j.error === 'string' ? j.error : j.error && j.error.message) || '';
+    if (!res.ok) {
+      if (think && /think/i.test(em)) return requestOllama(model, task, signal, schema, false);
+      console.warn('[AI] Ollama', model, res.status, j);
+      throw new AIError('ollama', model, res.status, { error: { message: em } });
+    }
+    const out = (j && j.message && j.message.content) || '';
+    if (!out) throw new AIError('ollama', model, 200, null, j && j.done_reason === 'length' ? 'risposta troppo lunga' : 'risposta vuota');
+    try { return { data: parseJSON(out), model }; } catch (e) { throw new AIError('ollama', model, 200, null, e.message); }
+  }
   // un tentativo, con limite di tempo; annullare la richiesta (Esc) interrompe anche questo
   async function requestOnce(step, task, signal) {
     const ctrl = new AbortController();
     let timedOut = false;
-    const t = setTimeout(() => { timedOut = true; ctrl.abort(); }, AI_TIMEOUT);
+    const t = setTimeout(() => { timedOut = true; ctrl.abort(); }, step.p === 'ollama' ? OLLAMA_TIMEOUT : AI_TIMEOUT);
     const stop = () => ctrl.abort();
     signal.addEventListener('abort', stop, { once: true });
     try {
-      return await (step.p === 'gemini' ? requestGemini : requestOpenRouter)(step.model, task, ctrl.signal, step.schema);
+      return await ({ gemini: requestGemini, openrouter: requestOpenRouter, ollama: requestOllama })[step.p](step.model, task, ctrl.signal, step.schema);
     } catch (e) {
       if (e.name === 'AbortError') { if (timedOut && !signal.aborted) throw new AIError(step.p, step.model, 408); throw e; }
       if (e instanceof TypeError) throw new AIError(step.p, step.model, 0);   // rete o servizio irraggiungibile
@@ -3478,12 +3557,13 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     } finally { clearTimeout(t); signal.removeEventListener('abort', stop); }
   }
   // fornitori con una chiave, il principale per primo
-  const aiOn = () => !!((aiCfg.gemini && aiCfg.gemini.key) || (aiCfg.openrouter && aiCfg.openrouter.key));
+  const aiReady = p => p === 'ollama' ? AI_LOCAL && !!(aiCfg.ollama && aiCfg.ollama.model) : !!(aiCfg[p] && aiCfg[p].key);
+  const aiOn = () => ['ollama', 'gemini', 'openrouter'].some(aiReady);
   function aiOrder() {
-    const ps = ['gemini', 'openrouter'].filter(p => aiCfg[p] && aiCfg[p].key);
+    const ps = ['ollama', 'gemini', 'openrouter'].filter(aiReady);
     return ps.sort((a, b) => (b === aiCfg.primary) - (a === aiCfg.primary));
   }
-  const aiModelOf = p => p === 'gemini' ? (aiCfg.gemini.model || FALLBACK_MODEL) : (aiCfg.openrouter.model || OR_FREE);
+  const aiModelOf = p => p === 'ollama' ? aiCfg.ollama.model : p === 'gemini' ? (aiCfg.gemini.model || FALLBACK_MODEL) : (aiCfg.openrouter.model || OR_FREE);
   const aiAsked = () => { const p = aiOrder()[0]; return p ? aiModelOf(p) : FALLBACK_MODEL; };
   const shortModel = m => m === OR_FREE ? 'OpenRouter (gratuito)' : String(m).replace(/^[^/]+\//, '').replace(/:free$/, '');
   // riserva dentro Gemini: un "flash-lite" (meno richiesto), altrimenti un altro modello stabile
@@ -3504,6 +3584,11 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     const order = aiOrder(), plan = [];
     order.forEach((p, i) => {
       const last = i === order.length - 1, m = aiModelOf(p);
+      if (p === 'ollama') {   // locale: niente sovraccarichi da aspettare, un tentativo basta
+        plan.push({ p, model: m, schema: true });
+        if (last) plan.push({ p, model: m, schema: false, wait: 300 });
+        return;
+      }
       const alt = p === 'gemini' ? geminiAlt(m) : m !== OR_FREE ? OR_FREE : null;
       plan.push({ p, model: m, schema: true }, { p, model: m, schema: true, wait: 2000 });
       if (alt) plan.push({ p, model: alt, schema: true, wait: 1000 });
@@ -3528,7 +3613,7 @@ Scrivi in understanding ${BRIEF_SPEC}`;
         if (!(e instanceof AIError)) throw e;      // annullata dall'utente
         tried.push(e);
         last = e;
-        if ([401, 402, 403].includes(e.status)) badProv.add(step.p);                 // chiave o credito: inutile insistere
+        if ([401, 402, 403].includes(e.status) || (step.p === 'ollama' && e.status === 0)) badProv.add(step.p);                 // chiave o credito: inutile insistere
         else if ([400, 404, 408, 429].includes(e.status)) badModel.add(step.p + ':' + step.model);   // quota e modello valgono per modello
       }
     }
@@ -3542,16 +3627,35 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     const raw = Array.isArray(data && data.suggestions) ? data.suggestions.slice(0, 40) : [];
     const existing = new Set(doc.nodes.map(n => (n.text || '').trim().toLowerCase()));
     const refs = new Set(), seenText = new Set();
+    // i modelli piccoli (es. locali) a volte usano i campi sbagliati o i testi al posto degli id:
+    // si recupera ciò che è chiaro e si scarta il resto
+    const isId = (x, m) => m.has(clean(x, 20));
+    const byText = new Map();   // testo in minuscolo -> id del concetto (esistente) o '@ref' (nuovo)
+    for (const n of doc.nodes) { const k = (n.text || '').trim().toLowerCase(); if (k && !byText.has(k)) byText.set(k, n.id); }
     for (const r of raw) {
       if (!r || r.kind !== 'add_concept') continue;
+      if (!r.text && r.node && !isId(r.node, cmap)) r.text = r.node;
+      if (!r.label && r.edge && !isId(r.edge, emap)) r.label = r.edge;
       const t = clean(r.text, 80), key = t.toLowerCase();
       if (!t || existing.has(key) || seenText.has(key)) { r._skip = true; continue; }
       seenText.add(key);
       let ref = clean(r.ref, 20) || 'n' + (refs.size + 1);
       while (refs.has(ref) || cmap.has(ref)) ref += '_';
-      r._ref = ref; refs.add(ref);
+      r._ref = ref; refs.add(ref); byText.set(key, '@' + ref);
     }
-    const N = x => { x = clean(x, 20); return cmap.has(x) ? cmap.get(x) : refs.has(x) ? '@' + x : null; };
+    const N = x => {
+      const id = clean(x, 20);
+      if (cmap.has(id)) return cmap.get(id);
+      if (refs.has(id)) return '@' + id;
+      return byText.get(clean(x, 80).toLowerCase()) || null;
+    };
+    // concetto nuovo senza padre: quello esistente nominato nella frase-legame (es. "serve alla fotosintesi")
+    const guessParent = label => {
+      const l = ' ' + label.toLowerCase() + ' ';
+      let best = null;
+      for (const n of doc.nodes) { const k = (n.text || '').trim().toLowerCase(); if (k.length > 2 && l.includes(k) && (!best || k.length > best[0].length)) best = [k, n.id]; }
+      return best && best[1];
+    };
     const out = [], seenLink = new Set();
     for (const r of raw) {
       if (!r || !SUG_KINDS.includes(r.kind) || r._skip) continue;
@@ -3559,7 +3663,9 @@ Scrivi in understanding ${BRIEF_SPEC}`;
       if (r.kind === 'add_concept') {
         Object.assign(it, { ref: r._ref, text: clean(r.text, 80), parent: N(r.parent), label: clean(r.label, 60) });
         if (it.parent === '@' + it.ref) it.parent = null;
+        if (!it.parent && !r.parent) it.parent = guessParent(it.label) || (doc.nodes.length === 1 ? doc.nodes[0].id : null);
       } else if (r.kind === 'add_link') {
+        if (!r.label && r.edge && !isId(r.edge, emap)) r.label = r.edge;
         Object.assign(it, { from: N(r.from), to: N(r.to), label: clean(r.label, 60) });
         const k = it.from + '>' + it.to;
         if (!it.from || !it.to || it.from === it.to || seenLink.has(k)) continue;
