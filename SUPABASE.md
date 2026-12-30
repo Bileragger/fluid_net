@@ -198,14 +198,19 @@ permessi di chi invita: non serve, e non va mai inserita, la chiave `service_rol
 
 ## Come si usa
 
-- **C** apre il pannello **condivisione**. Inserisci la tua email, poi il codice.
-- Su una mappa locale premi **sposta nel cloud**, poi invita le persone per email scegliendo
-  *può modificare* o *può solo vedere*.
+- **A** (o l'icona della persona in alto) apre il pannello **account**. Inserisci la tua email,
+  poi il codice che ti arriva. Dopo l'accesso, al posto dell'icona compare l'iniziale della tua
+  email; il pannello mostra con quale indirizzo sei entrato.
+- Dal pannello account puoi salvare nel cloud la mappa aperta o tutte le mappe locali. Nell'elenco
+  (**M**) ogni mappa locale ha anche il pulsante con la nuvola. Le mappe nel cloud si salvano da
+  sole e le ritrovi su ogni dispositivo in cui accedi con la stessa email.
+- **C** apre il pannello **condivisione**. Su una mappa nel cloud invita le persone per email
+  scegliendo *può modificare* o *può solo vedere*.
 - Chi inviti apre il link dell'app, accede con la propria email e trova la mappa nell'elenco (**M**).
 - Nel pannello vedi chi è online. Il numero sul pulsante di condivisione indica quante altre persone
   stanno guardando la mappa.
-- Quando esci dall'account, le copie delle mappe condivise vengono tolte dal dispositivo.
-  Le mappe locali restano.
+- Quando esci dall'account, le copie delle mappe nel cloud (tue e condivise) vengono tolte dal
+  dispositivo, ma restano nel cloud. Le mappe locali restano.
 
 ## Limiti di questa versione
 

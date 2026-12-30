@@ -346,21 +346,26 @@
   #ai .row { display: flex; align-items: center; gap: 8px; }
   #ai .prov { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 2px; border-top: 1px solid var(--grid); }
   /* condivisione */
-  #share { left: auto; right: 16px; top: 16px; width: 340px; max-height: calc(100% - 110px); }
-  #sharebody { overflow-y: auto; }
-  #share .sbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--grid); font-size: 12px; line-height: 1.5; }
-  #share .sbox p { margin: 0; }
-  #share .sbox label { display: flex; flex-direction: column; gap: 4px; }
-  #share .field { margin: 0; }
-  #share .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  #share .row .field { flex: 1; min-width: 0; }
-  #share .note { color: var(--muted); font-size: 11px; }
-  #share .err { color: var(--fg); font-weight: 700; font-size: 11px; }
-  #share code { font: inherit; background: var(--hover); padding: 0 3px; }
-  #share .plist li { cursor: default; }
-  #share .plist li:hover { background: transparent; }
-  #share .plist select.field { padding: 2px 4px; font-size: 11px; }
-  #share .plist .act { opacity: 1; align-items: center; gap: 4px; }
+  :is(#share, #account) { left: auto; right: 16px; top: 16px; width: 340px; max-height: calc(100% - 110px); }
+  #sharebody, #accountbody { overflow-y: auto; }
+  #b-account .avatar { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--fg); color: var(--bg); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  #account .who { font-size: 13px; word-break: break-all; }
+  #account .stats { display: flex; flex-direction: column; gap: 2px; }
+  #account .stats span { display: flex; align-items: center; gap: 6px; }
+  #account .stats .where svg { width: 14px; height: 14px; }
+  :is(#share, #account) .sbox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--grid); font-size: 12px; line-height: 1.5; }
+  :is(#share, #account) .sbox p { margin: 0; }
+  :is(#share, #account) .sbox label { display: flex; flex-direction: column; gap: 4px; }
+  :is(#share, #account) .field { margin: 0; }
+  :is(#share, #account) .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  :is(#share, #account) .row .field { flex: 1; min-width: 0; }
+  :is(#share, #account) .note { color: var(--muted); font-size: 11px; }
+  :is(#share, #account) .err { color: var(--fg); font-weight: 700; font-size: 11px; }
+  :is(#share, #account) code { font: inherit; background: var(--hover); padding: 0 3px; }
+  :is(#share, #account) .plist li { cursor: default; }
+  :is(#share, #account) .plist li:hover { background: transparent; }
+  :is(#share, #account) .plist select.field { padding: 2px 4px; font-size: 11px; }
+  :is(#share, #account) .plist .act { opacity: 1; align-items: center; gap: 4px; }
   #sharepeople b { font-weight: 700; }
   .btn .badge { position: absolute; top: 1px; right: 1px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--fg); color: var(--bg); font-size: 10px; line-height: 14px; text-align: center; }
   .btn .badge[hidden] { display: none; }
@@ -464,12 +469,12 @@
     #tb-more .sep { width: auto; height: 1px; margin: 4px 0; }
     body.previewing #tb-more .ed, body.readonly #tb-more .ed { display: none; }
     .menu button { padding: 12px 14px; font-size: 13px; }
-    .panel, #history, #ai, #share, #soon {
+    .panel, #history, #ai, #share, #account, #soon {
       left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); width: auto; max-width: none;
       top: calc(64px + env(safe-area-inset-top)); max-height: calc(100% - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
       box-shadow: 4px 4px 0 var(--fg);
     }
-    .panel .field, #share .plist select.field { font-size: 16px; }
+    .panel .field, :is(#share, #account) .plist select.field { font-size: 16px; }
     .tbtn { height: 38px; }
     .plist li { padding-top: 10px; padding-bottom: 10px; }
     .plist .act .btn { width: 36px; height: 36px; }
@@ -515,6 +520,7 @@
   <button class="btn ed" id="b-undo" data-tip="annulla  Ctrl Z"><svg class="icon" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
   <button class="btn ed" id="b-redo" data-tip="ripeti  Ctrl Shift Z"><svg class="icon" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
   </div>
+  <button class="btn" id="b-account" data-tip="accedi  A"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
   <button class="btn" id="b-share" data-tip="condividi  C"><svg class="icon" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span class="badge" id="sharebadge" hidden></span></button>
   <div class="grp" id="tb-more">
   <button class="btn" id="b-history" data-tip="cronologia versioni  H"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span class="lbl">cronologia versioni</span></button>
@@ -547,6 +553,14 @@
   <input id="mapsearch" class="field" type="search" placeholder="cerca per titolo o concetto…" autocomplete="off" spellcheck="false">
   <ul id="maplist" class="plist"></ul>
   <div class="legend" id="maplegend"></div>
+</div>
+
+<div id="account" class="panel">
+  <div class="head">
+    <h2>account</h2>
+    <button class="btn" id="b-accountclose" title="chiudi  A"><svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div id="accountbody"></div>
 </div>
 
 <div id="share" class="panel">
@@ -681,7 +695,8 @@
       <tr><td>E</td><td>funzioni AI: in arrivo</td></tr>
       <tr><td>M</td><td>elenco delle mappe</td></tr>
       <tr><td>H</td><td>cronologia: versioni automatiche e salvate, anteprima e ripristino</td></tr>
-      <tr><td>C</td><td>condivisione: accesso, mappe nel cloud, inviti, chi è online</td></tr>
+      <tr><td>A</td><td>account: accesso, mappe salvate nel cloud</td></tr>
+      <tr><td>C</td><td>condivisione: inviti, chi è online</td></tr>
       <tr><td>N</td><td>nuovo concetto al centro</td></tr>
       <tr><td>Tab</td><td>nuovo concetto collegato al selezionato</td></tr>
       <tr><td>Invio</td><td>modifica selezionato (Shift+Invio: a capo)</td></tr>
@@ -707,8 +722,8 @@
   // ---------- versione ----------
   // Da aumentare a ogni modifica pubblicata: compare nell'aiuto e nel logo, e chi apre
   // l'app dopo un aggiornamento vede un avviso con la nuova versione.
-  const APP_VERSION = '1.5.0';
-  const APP_DATE = '2026-12-18';
+  const APP_VERSION = '1.6.0';
+  const APP_DATE = '2026-12-30';
   const BETA = true;              // beta sperimentale: etichetta in barra e messaggio di benvenuto
   // funzioni AI: per tutti "in arrivo"; attive solo nella copia aperta da questo computer
   // (http://localhost…), dove possono usare Ollama
@@ -1668,7 +1683,7 @@
   // ---------- pannello di condivisione ----------
   const shareEl = $('#share'), shareBody = $('#sharebody');
   function toggleShare(open = !shareEl.classList.contains('open')) {
-    if (open) { toggleHistory(false); toggleAI(false); }
+    if (open) { toggleHistory(false); toggleAI(false); toggleAccount(false); }
     shareEl.classList.toggle('open', open);
     $('#b-share').classList.toggle('on', open);
     if (open) {
@@ -1678,7 +1693,68 @@
     }
   }
   const roleName = r => r === 'owner' ? 'proprietario' : r === 'editor' ? 'può modificare' : 'può solo vedere';
+  function loginHTML(st, intro) {
+    if (!st.codeSentTo) return `<form class="sbox" data-sform="email"><p>${intro}</p>
+        <label>la tua email<input class="field" name="email" type="email" required placeholder="nome@esempio.it" autocomplete="email" spellcheck="false"></label>
+        <div class="row"><button class="tbtn primary">invia il codice</button><span class="note">niente password: ti arriva un codice via email</span></div>
+        <span class="err" hidden></span></form>`;
+    return `<form class="sbox" data-sform="code"><p>Codice inviato a <b>${esc(st.codeSentTo)}</b>.</p>
+        <label>codice dall'email<input class="field" name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" placeholder="123456" spellcheck="false"></label>
+        <div class="row"><button class="tbtn primary">accedi</button><button type="button" class="tbtn" data-sact="restart">cambia email</button></div>
+        <span class="err" hidden></span></form>`;
+  }
+  const NOT_CONFIGURED = `<div class="sbox"><p>Il cloud non è ancora configurato.</p>
+        <p class="note">Servono un progetto Supabase gratuito e due valori in <code>CLOUD_CONFIG</code> dentro index.html: le istruzioni sono in <b>SUPABASE.md</b>.</p></div>`;
+
+  // ---------- pannello account: accesso e mappe nel cloud ----------
+  const accountEl = $('#account'), accountBody = $('#accountbody');
+  function toggleAccount(open = !accountEl.classList.contains('open')) {
+    if (open) { toggleHistory(false); toggleAI(false); toggleShare(false); }
+    accountEl.classList.toggle('open', open);
+    $('#b-account').classList.toggle('on', open);
+    if (open) renderAccount();
+  }
+  function renderAccountButton() {
+    const st = Cloud.state(), b = $('#b-account');
+    const want = st.user ? 'in:' + st.user.email : 'out';
+    if (b.dataset.state === want) return;
+    b.dataset.state = want;
+    b.dataset.tip = st.user ? 'accesso come ' + st.user.email + '  A' : 'accedi  A';
+    b.innerHTML = st.user
+      ? `<span class="avatar">${esc(st.user.email[0] || '?')}</span>`
+      : '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
+  }
+  function renderAccount() {
+    renderAccountButton();
+    if (!accountEl.classList.contains('open')) return;
+    if (accountBody.contains(document.activeElement) && document.activeElement.matches('input')) return;
+    const st = Cloud.state();
+    let h;
+    if (!st.on) h = NOT_CONFIGURED;
+    else if (!st.ready) h = `<div class="sbox"><p class="note">collegamento al cloud…</p></div>`;
+    else if (!st.user) h = loginHTML(st, 'Accedi con la tua email per salvare le mappe nel cloud e ritrovarle su tutti i tuoi dispositivi.');
+    else {
+      const all = [...index.values()];
+      const local = all.filter(m => !m.cloud), mine = all.filter(m => m.cloud && m.cloud.role === 'owner'), shared = all.filter(m => m.cloud && m.cloud.role !== 'owner');
+      const cur = index.get(mapId);
+      const n = (k, one, many) => k + ' ' + (k === 1 ? one : many);
+      h = `<div class="sbox"><p class="note">accesso come</p><p class="who"><b>${esc(st.user.email)}</b></p>
+          <div class="row"><button class="tbtn" data-sact="logout">esci</button></div></div>
+        <div class="sbox"><div class="stats">
+          <span><span class="where cloud">${ICON_WHERE.cloud}</span>${n(mine.length, 'mappa tua nel cloud', 'mappe tue nel cloud')}</span>
+          ${shared.length ? `<span><span class="where shared">${ICON_WHERE.shared}</span>${n(shared.length, 'mappa condivisa con te', 'mappe condivise con te')}</span>` : ''}
+          <span><span class="where local">${ICON_WHERE.local}</span>${n(local.length, 'mappa solo su questo dispositivo', 'mappe solo su questo dispositivo')}</span></div>
+          <p class="note">Le mappe nel cloud si salvano da sole e le ritrovi su ogni dispositivo in cui accedi con questa email. Cronologia delle versioni e impostazioni AI restano su ogni dispositivo.</p>
+          <div class="row">${cur && !cur.cloud ? '<button class="tbtn primary" data-sact="upload">salva questa mappa nel cloud</button>' : ''}${local.length > (cur && !cur.cloud ? 1 : 0) ? `<button class="tbtn" data-sact="uploadall">salva tutte nel cloud (${local.length})</button>` : ''}</div>
+          <span class="err" hidden></span></div>`;
+    }
+    accountBody.innerHTML = h;
+  }
+  $('#b-account').onclick = () => toggleAccount();
+  $('#b-accountclose').onclick = () => toggleAccount(false);
+
   function renderShare() {
+    renderAccount();
     if (!shareEl.classList.contains('open')) return;
     if (shareBody.contains(document.activeElement) && document.activeElement.matches('input')) return;   // non interrompere chi scrive
     const st = Cloud.state();
@@ -1686,25 +1762,16 @@
     const title = esc(titleOf(m));
     let h = '';
     if (!st.on) {
-      h = `<div class="sbox"><p>La condivisione non è ancora configurata.</p>
-        <p class="note">Servono un progetto Supabase gratuito e due valori in <code>CLOUD_CONFIG</code> dentro index.html: le istruzioni sono in <b>SUPABASE.md</b>.</p></div>`;
+      h = NOT_CONFIGURED;
     } else if (!st.ready) {
       h = `<div class="sbox"><p class="note">collegamento al cloud…</p></div>`;
-    } else if (!st.user && !st.codeSentTo) {
-      h = `<form class="sbox" data-sform="email"><p>Accedi per condividere le mappe e modificarle insieme ad altre persone.</p>
-        <label>la tua email<input class="field" name="email" type="email" required placeholder="nome@esempio.it" autocomplete="email" spellcheck="false"></label>
-        <div class="row"><button class="tbtn primary">invia il codice</button><span class="note">ti arriva un codice via email</span></div>
-        <span class="err" hidden></span></form>`;
     } else if (!st.user) {
-      h = `<form class="sbox" data-sform="code"><p>Codice inviato a <b>${esc(st.codeSentTo)}</b>.</p>
-        <label>codice dall'email<input class="field" name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" placeholder="123456" spellcheck="false"></label>
-        <div class="row"><button class="tbtn primary">accedi</button><button type="button" class="tbtn" data-sact="restart">cambia email</button></div>
-        <span class="err" hidden></span></form>`;
+      h = loginHTML(st, 'Accedi per condividere le mappe e modificarle insieme ad altre persone.');
     } else {
       if (!m || !m.cloud) {
         h += `<div class="sbox"><p><b>${title}</b> è solo su questo dispositivo.</p>
-          <p class="note">Spostandola nel cloud potrai invitare altre persone per email e modificarla insieme in tempo reale. Cronologia delle versioni e chiavi AI restano su questo dispositivo.</p>
-          <div class="row"><button class="tbtn primary" data-sact="upload">sposta nel cloud</button></div><span class="err" hidden></span></div>`;
+          <p class="note">Per condividerla, salvala prima nel cloud: potrai invitare altre persone per email e modificarla insieme in tempo reale, e la ritroverai su ogni dispositivo in cui accedi. Cronologia delle versioni e impostazioni AI restano su questo dispositivo.</p>
+          <div class="row"><button class="tbtn primary" data-sact="upload">salva nel cloud</button></div><span class="err" hidden></span></div>`;
       } else {
         h += `<div class="sbox"><p id="sharepeople"></p></div>`;
         if (m.cloud.role === 'owner') {
@@ -1792,11 +1859,11 @@
     const msg = (err && err.message) || 'operazione non riuscita';
     if (e) { e.hidden = false; e.textContent = msg; } else toast(msg);
   }
-  shareBody.addEventListener('submit', async e => {
+  const onCloudSubmit = async e => {
     e.preventDefault();
     const f = e.target, kind = f.dataset.sform, btn = f.querySelector('button.primary');
     if (btn) btn.disabled = true;
-    if (shareBody.contains(document.activeElement)) document.activeElement.blur();   // così il pannello si può ridisegnare
+    if (e.currentTarget.contains(document.activeElement)) document.activeElement.blur();   // così il pannello si può ridisegnare
     try {
       if (kind === 'email') { await Cloud.sendCode(f.email.value.trim().toLowerCase()); renderShare(); }
       else if (kind === 'code') { await Cloud.verify(f.code.value.trim()); toast('accesso eseguito'); }
@@ -1809,18 +1876,28 @@
       }
     } catch (err) { shareError(f, err); }
     if (btn && btn.isConnected) btn.disabled = false;
-  });
-  shareBody.addEventListener('click', async e => {
+  };
+  shareBody.addEventListener('submit', onCloudSubmit);
+  accountBody.addEventListener('submit', onCloudSubmit);
+  const onCloudClick = async e => {
     const b = e.target.closest('[data-sact]'); if (!b) return;
     const act = b.dataset.sact;
     try {
       if (act === 'restart') { Cloud.resetCode(); renderShare(); }
-      else if (act === 'logout') { await Cloud.logout(); toast('sei uscito: le mappe condivise sono state tolte da questo dispositivo'); }
+      else if (act === 'logout') { await Cloud.logout(); toast('sei uscito: le mappe nel cloud sono state tolte da questo dispositivo, ma restano nel cloud'); }
       else if (act === 'upload') {
         b.disabled = true;
         await Cloud.upload(mapId);
         refreshMapUI(); renderShare();
-        toast('mappa nel cloud: ora puoi invitare altre persone');
+        toast(shareEl.classList.contains('open') ? 'mappa nel cloud: ora puoi invitare altre persone' : 'mappa salvata nel cloud');
+      }
+      else if (act === 'uploadall') {
+        b.disabled = true;
+        const ids = [...index.values()].filter(m => !m.cloud).map(m => m.id);
+        let done = 0;
+        for (const id of ids) { b.textContent = `salvo ${done + 1} di ${ids.length}…`; await Cloud.upload(id); done++; }
+        refreshMapUI(); renderShare();
+        toast(done === 1 ? '1 mappa salvata nel cloud' : done + ' mappe salvate nel cloud');
       }
       else if (act === 'leave') {
         if (!b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'confermi?'; return; }
@@ -1832,8 +1909,12 @@
     } catch (err) {
       b.disabled = false;
       shareError(b, err.code === '23505' ? { message: 'esiste già una mappa con questo identificativo nel cloud' } : err);
+      if (act === 'uploadall') { refreshMapUI(); renderShare(); }
     }
-  });
+  };
+  shareBody.addEventListener('click', onCloudClick);
+  accountBody.addEventListener('click', onCloudClick);
+  accountBody.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.target.blur(); toggleAccount(false); } });
   shareBody.addEventListener('change', async e => {
     const s = e.target.closest('select[data-role]'); if (!s) return;
     try { await Cloud.setRole(mapId, s.dataset.role, s.value); } catch (err) { toast(err.message || 'ruolo non cambiato'); }
@@ -2468,8 +2549,9 @@
     if (ev.altKey) return;
     switch (k) {
       case 'Delete': case 'Backspace': ev.preventDefault(); deleteSel(); break;
-      case 'Escape': clearSel(); updateSel(); closeMenu(); closeMore(); closeMaps(); toggleHistory(false); toggleAI(false); toggleShare(false); break;
+      case 'Escape': clearSel(); updateSel(); closeMenu(); closeMore(); closeMaps(); toggleHistory(false); toggleAI(false); toggleShare(false); toggleAccount(false); break;
       case 'c': case 'C': ev.preventDefault(); toggleShare(); break;
+      case 'a': case 'A': ev.preventDefault(); toggleAccount(); break;
       case 'h': case 'H': ev.preventDefault(); toggleHistory(); break;
       case 'e': case 'E': ev.preventDefault(); toggleAI(); break;
       case 'm': case 'M': ev.preventDefault(); toggleMaps(); break;
@@ -2598,6 +2680,7 @@
   // ---------- elenco mappe ----------
   const mapsEl = $('#maps'), mapList = $('#maplist'), mapSearch = $('#mapsearch');
   function toggleMaps(open = !mapsEl.classList.contains('open')) {
+    if (open && matchMedia('(max-width: 720px)').matches) { toggleAccount(false); toggleShare(false); }   // sul telefono i pannelli si coprono
     mapsEl.classList.toggle('open', open);
     $('#b-maps').classList.toggle('on', open);
     if (open) { mapSearch.value = ''; renderMapList(); mapSearch.focus(); }
@@ -2625,6 +2708,7 @@
   const ICON_MAIL = '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
   const ICON_EDIT = '<svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
   const ICON_DEL = '<svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>';
+  const ICON_UPLOAD = '<svg class="icon" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg>';
   function renderMapList() {
     if (!mapsEl.classList.contains('open')) return;
     if (mapList.querySelector('input.rename')) return;   // non interrompere una rinomina
@@ -2632,7 +2716,9 @@
     const all = sortedMaps();
     const list = all.filter(m => !q || titleOf(m).toLowerCase().includes(q) || m.search.includes(q));
     $('#mapcount').textContent = all.length;
-    $('#maplegend').innerHTML = `<span>${ICON_WHERE.local}solo qui</span><span>${ICON_WHERE.cloud}nel cloud</span><span>${ICON_WHERE.shared}condivisa con te</span>`;
+    const cs = Cloud.state();
+    $('#maplegend').innerHTML = `<span>${ICON_WHERE.local}solo qui</span><span>${ICON_WHERE.cloud}nel cloud</span><span>${ICON_WHERE.shared}condivisa con te</span>` +
+      (cs.on && cs.ready && !cs.user ? '<button class="lnk" data-login>accedi per salvarle nel cloud</button>' : '');
     mapList.textContent = '';
     for (const m of list) {
       const li = document.createElement('li');
@@ -2646,6 +2732,7 @@
       if (!m.name && !m.first) nm.classList.add('untitled');
       const meta = li.querySelector('.mmeta');
       meta.textContent = `${m.count} concett${m.count === 1 ? 'o' : 'i'} · ${fmtDate(m.updated)}`;
+      if (!m.cloud && Cloud.state().user) li.querySelector('.act').insertAdjacentHTML('afterbegin', `<button class="btn" data-act="upload" title="salva nel cloud">${ICON_UPLOAD}</button>`);
       if (m.cloud) {
         if (m.cloud.role !== 'owner') meta.textContent = 'da ' + (m.cloud.owner || '?') + ' · ' + meta.textContent;
         if (m.cloud.role === 'viewer') {
@@ -2675,6 +2762,12 @@
     const act = e.target.closest('[data-act]');
     const id = li.dataset.id;
     if (act && act.dataset.act === 'rename') { startRename(li); return; }
+    if (act && act.dataset.act === 'upload') {
+      act.disabled = true;
+      Cloud.upload(id).then(() => { refreshMapUI(); toast('mappa salvata nel cloud: ' + titleOf(index.get(id))); })
+        .catch(err => { act.disabled = false; toast(err.code === '23505' ? 'esiste già una mappa con questo identificativo nel cloud' : (err.message || 'salvataggio nel cloud non riuscito')); });
+      return;
+    }
     if (act && act.dataset.act === 'del') {
       // conferma in due passi
       if (!act.classList.contains('confirm')) {
@@ -2690,6 +2783,7 @@
     if (id !== mapId) openMap(id).then(() => { closeMaps(); fitIfOffscreen(); });
     else closeMaps();
   });
+  $('#maplegend').addEventListener('click', e => { if (e.target.closest('[data-login]')) { closeMaps(); toggleAccount(true); } });
   mapList.addEventListener('dblclick', e => {
     const li = e.target.closest('li[data-id]');
     if (li && !e.target.closest('[data-act]')) startRename(li);
@@ -2790,7 +2884,7 @@ Scrivi in understanding ${BRIEF_SPEC}`;
 
   const soonEl = $('#soon');
   function toggleSoon(open = !soonEl.classList.contains('open')) {
-    if (open) { toggleHistory(false); toggleShare(false); }
+    if (open) { toggleHistory(false); toggleShare(false); toggleAccount(false); }
     soonEl.classList.toggle('open', open);
     $('#b-ai').classList.toggle('on', open);
   }
@@ -2799,7 +2893,7 @@ Scrivi in understanding ${BRIEF_SPEC}`;
     if (!AI_ENABLED) return toggleSoon(open);
     if (open === undefined) open = !aiEl.classList.contains('open');
     if (open && previewing) return;
-    if (open) { toggleHistory(false); toggleShare(false); }
+    if (open) { toggleHistory(false); toggleShare(false); toggleAccount(false); }
     aiEl.classList.toggle('open', open);
     $('#b-ai').classList.toggle('on', open);
     if (!open) { clearGhost(); syncThinking(); return; }
@@ -3773,7 +3867,7 @@ Scrivi in understanding ${BRIEF_SPEC}`;
   function toggleHistory(open = !histEl.classList.contains('open')) {
     if (!open && previewing) exitPreview();
     if (open && thinking()) return lockedToast();
-    if (open) { toggleAI(false); toggleShare(false); }
+    if (open) { toggleAI(false); toggleShare(false); toggleAccount(false); }
     histEl.classList.toggle('open', open);
     $('#b-history').classList.toggle('on', open);
     if (open) renderHistory();
